@@ -7,6 +7,9 @@ import com.arturojorge.jarvis.google.GoogleAuth
 import com.arturojorge.jarvis.settings.ApiKeyStore
 import com.arturojorge.jarvis.settings.SettingsStore
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 
 private val Context.settingsDataStore by preferencesDataStore("settings")
@@ -14,6 +17,8 @@ private val Context.rulesDataStore by preferencesDataStore("urgency_rules")
 
 /** Contenedor de dependencias; se completa en las tareas siguientes. */
 class AppContainer(private val context: Context) {
+    /** Para trabajo que debe sobrevivir a las pantallas (reprogramar avisos). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsStore by lazy { SettingsStore(context.settingsDataStore) }
     val urgencyRulesStore by lazy { UrgencyRulesStore(context.rulesDataStore) }
     val apiKeyStore by lazy { ApiKeyStore(context) }

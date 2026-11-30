@@ -12,7 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,17 +31,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.arturojorge.jarvis.JarvisApp
 import com.arturojorge.jarvis.google.AuthResult
+import com.arturojorge.jarvis.notify.scheduleEvening
+import com.arturojorge.jarvis.notify.scheduleMorning
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
-
-private val HHMM = Regex("""\d{2}:\d{2}""")
-
-private fun parseTime(s: String): LocalTime? =
-    if (HHMM.matches(s)) runCatching { LocalTime.parse(s) }.getOrNull() else null
 
 private fun googleStatusOf(r: AuthResult) = when (r) {
     is AuthResult.Token -> "Google conectado"
@@ -46,6 +52,8 @@ private fun googleStatusOf(r: AuthResult) = when (r) {
 @Composable
 fun SettingsScreen(vm: SettingsViewModel) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val app = (context.applicationContext as JarvisApp).container
     val s by vm.settings.settings.collectAsState(Settings())
     val rules by vm.rules.rules.collectAsState(emptyList())
     var key by remember { mutableStateOf("") }
@@ -94,8 +102,12 @@ fun SettingsScreen(vm: SettingsViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
 
-        TimeField("Hora del aviso (HH:mm)", s.notifyAt) { t -> scope.launch { vm.settings.update { it.copy(notifyAt = t) } } }
-        TimeField("Hora de inicio del día (HH:mm)", s.dayStart) { t -> scope.launch { vm.settings.update { it.copy(dayStart = t) } } }
+        TimeRow("Aviso de la noche", s.notifyAt) { t ->
+            app.appScope.launch { vm.settings.update { it.copy(notifyAt = t) }; scheduleEvening(context.applicationContext, t) }
+        }
+        TimeRow("Inicio del día y aviso de la mañana", s.dayStart) { t ->
+            app.appScope.launch { vm.settings.update { it.copy(dayStart = t) }; scheduleMorning(context.applicationContext, t) }
+        }
 
         var model by remember(s.model) { mutableStateOf(s.model) }
         OutlinedTextField(
@@ -117,11 +129,22 @@ fun SettingsScreen(vm: SettingsViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeField(label: String, value: LocalTime, onValid: (LocalTime) -> Unit) {
-    var text by remember(value) { mutableStateOf(value.toString()) }
-    OutlinedTextField(
-        text, { text = it; parseTime(it)?.let(onValid) }, Modifier.fillMaxWidth(),
-        label = { Text(label) }, singleLine = true, isError = parseTime(text) == null,
-    )
+private fun TimeRow(label: String, value: LocalTime, onAccept: (LocalTime) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label)
+        Text(value.format(DateTimeFormatter.ofPattern("HH:mm")))
+    }
+    if (open) {
+        val state = rememberTimePickerState(value.hour, value.minute, DateFormat.is24HourFormat(LocalContext.current))
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = { TextButton(onClick = { open = false; onAccept(LocalTime.of(state.hour, state.minute)) }) { Text("Aceptar") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancelar") } },
+            title = { Text(label) },
+            text = { TimePicker(state) },
+        )
+    }
 }

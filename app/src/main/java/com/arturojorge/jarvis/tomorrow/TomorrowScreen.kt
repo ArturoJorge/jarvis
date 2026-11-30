@@ -2,6 +2,7 @@ package com.arturojorge.jarvis.tomorrow
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.Manifest
+import android.os.Build
 import java.time.format.DateTimeFormatter
 
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
@@ -26,6 +30,8 @@ fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit) {
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose {} }
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.refresh() }
+    val notifLauncher = rememberLauncherForActivityResult(RequestPermission()) {}
+    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } // no-op once granted/denied twice
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (val s = state) {
             TomorrowUiState.Loading -> Text("Cargando…")

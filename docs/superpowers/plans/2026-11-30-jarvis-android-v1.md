@@ -231,6 +231,41 @@
 - [ ] **Step 5: Verificación manual.** Poner la hora del aviso 2 minutos en el futuro en Ajustes, cerrar la app y confirmar que llega la notificación y que al tocarla se abre "Mañana".
 - [ ] **Step 6: Commit** (con aprobación): `feat: aviso nocturno con la alarma de mañana`.
 
+### Task 7b: Aviso de la mañana y selector de hora (cambio pedido por el usuario)
+
+Se hace dentro de la Task 7, en el mismo commit.
+
+**Files:**
+- Modify: `notify/EveningSchedule.kt` (o crear `notify/MorningSchedule.kt`), `notify/Notifications.kt`, `JarvisApp.kt`, `settings/SettingsScreen.kt`
+- Create: `app/src/main/java/com/arturojorge/jarvis/notify/MorningWorker.kt`
+- Test: `app/src/test/java/com/arturojorge/jarvis/notify/MorningScheduleTest.kt`
+
+**Interfaces:**
+- Consumes: `delayUntilNext`, `CalendarRepository.listEvents`, `SettingsStore` (`dayStart`), `AuthRequiredException`, el patrón de `EveningWorker` (reprogramar siempre en `finally`, relanzar `CancellationException`).
+- Produces:
+  - `fun todayWindow(now: ZonedDateTime, dayStart: LocalTime): DayWindow`: el día de hoy, de `dayStart` de hoy a `dayStart` de mañana. Si `now` es antes de `dayStart`, el día es hoy igual, porque el aviso se dispara a `dayStart`.
+  - `sealed interface MorningMessage { data class Agenda(val events: List<CalendarEvent>); data object Empty; data object ReconnectGoogle; data object Failed }`
+  - `fun morningMessage(result: Result<List<CalendarEvent>>): MorningMessage`. Los eventos van ordenados: primero los de día completo y después por hora de inicio.
+  - `fun scheduleMorning(context: Context, at: LocalTime, policy: ExistingWorkPolicy)`. Es un trabajo único `"morning"`: `KEEP` al iniciar la app y `REPLACE` desde Ajustes y desde el worker.
+  - Textos de la notificación (canal `"morning"`, nombre "Resumen de la mañana"):
+    - `Agenda`: título "Hoy: {n} evento(s)" (singular si n == 1), cuerpo con una línea por evento, "HH:mm Título" o "Todo el día · Título". Usar `BigTextStyle`.
+    - `Empty`: "Hoy no tienes eventos".
+    - `ReconnectGoogle` y `Failed`: los mismos textos que el aviso nocturno.
+
+    Tocarla abre la app.
+  - **Selector de hora:** en Ajustes, "Hora del aviso" pasa a llamarse **"Aviso de la noche"** y "Hora de inicio del día" pasa a llamarse **"Inicio del día y aviso de la mañana"**. Ninguno de los dos es un campo de texto: los dos se muestran como una fila con la hora actual que, al tocarla, abre un diálogo con el `TimePicker` de Material 3 (formato 24 h según el sistema, botones Aceptar y Cancelar). Al aceptar se guarda y se reprograma el aviso correspondiente con `REPLACE`.
+
+- [ ] **Step 1: Tests**
+  - `today_window_from_day_start`: ahora = 2026-12-03T06:00-03:00, `dayStart` 06:00, da `from == 2026-12-03T06:00-03:00` y `to == 2026-12-04T06:00-03:00`.
+  - `morning_sorts_all_day_first_then_time`.
+  - `morning_empty_when_no_events`.
+  - `morning_auth_failure_gives_reconnect`: `AuthRequiredException(null)` da `ReconnectGoogle`.
+  - `morning_io_failure_gives_failed`.
+- [ ] **Step 2: Correr** `--tests "*MorningScheduleTest"`. Esperado: FAIL.
+- [ ] **Step 3: Implementar** el worker, el scheduling, la notificación y el selector de hora.
+- [ ] **Step 4: Correr** el suite completo y `assembleDebug`. Esperado: PASS.
+- [ ] **Step 5: Verificación manual** (con el usuario): con el selector, poner el aviso de la mañana 2 minutos más tarde, cerrar la app y comprobar que llega. Repetir con el aviso de la noche. Al final, volver a 06:00 y 20:00.
+
 ### Task 8: Chat con Claude y creación de eventos
 
 **Files:**

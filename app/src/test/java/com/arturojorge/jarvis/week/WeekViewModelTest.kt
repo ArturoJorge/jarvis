@@ -3,6 +3,9 @@ package com.arturojorge.jarvis.week
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.calendar.CalendarRepository
 import com.arturojorge.jarvis.google.AuthRequiredException
+import com.arturojorge.jarvis.google.GoogleHttpException
+import com.arturojorge.jarvis.tasks.TaskItem
+import com.arturojorge.jarvis.tasks.TasksRepository
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
@@ -26,12 +29,61 @@ class WeekViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(repo: () -> List<CalendarEvent>) = WeekViewModel(
+    /** Fake de Tasks: [items] mutables; [failComplete] hace fallar complete(). */
+    private class FakeTasks(
+        var items: List<TaskItem> = emptyList(),
+        val failList: Boolean = false,
+        val failComplete: Boolean = false,
+        val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+    ) : TasksRepository {
+        override suspend fun pending(dueBefore: LocalDate): List<TaskItem> {
+            if (failList) throw GoogleHttpException(403)
+            return items.filter { it.due < dueBefore }
+        }
+        override suspend fun create(title: String, due: LocalDate, notes: String?) = error("no se usa")
+        override suspend fun complete(id: String) {
+            gate?.await()
+            if (failComplete) throw GoogleHttpException(500)
+            items = items.filterNot { it.id == id }
+        }
+    }
+
+        private fun vm(tasks: TasksRepository = FakeTasks(), repo: () -> List<CalendarEvent>) = WeekViewModel(
         object : CalendarRepository {
             override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = repo()
             override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
         },
+        tasks,
     ) { thursday }
+
+    private val tp = TaskItem("tp", "TP", LocalDate.of(2026, 12, 4))
+    private val late = TaskItem("late", "Informe", LocalDate.of(2026, 11, 28))
+    private val nextWeek = TaskItem("next", "Otro", LocalDate.of(2026, 12, 9))
+
+    @Test fun tasks_loaded_for_week() {
+        val s = vm(FakeTasks(listOf(tp, nextWeek, late))) { emptyList() }.state.value as WeekUiState.Ready
+        assertEquals(TasksSection.Loaded(listOf(late, tp)), s.tasks)
+    }
+
+    @Test fun tasks_failure_keeps_week() {
+        val s = vm(FakeTasks(failList = true)) { emptyList() }.state.value as WeekUiState.Ready
+        assertEquals(TasksSection.Failed, s.tasks)
+        assertEquals(7, s.hours.size)
+    }
+
+    @Test fun complete_removes_task() {
+        val v = vm(FakeTasks(listOf(tp, late))) { emptyList() }
+        v.complete(tp)
+        assertEquals(TasksSection.Loaded(listOf(late)), (v.state.value as WeekUiState.Ready).tasks)
+        assertEquals(null, v.taskError.value)
+    }
+
+    @Test fun complete_failure_restores_and_reports() {
+        val v = vm(FakeTasks(listOf(tp, late), failComplete = true)) { emptyList() }
+        v.complete(tp)
+        assertEquals(TasksSection.Loaded(listOf(late, tp)), (v.state.value as WeekUiState.Ready).tasks)
+        assertEquals("No se pudo completar la tarea", v.taskError.value)
+    }
 
     private fun ev(day: Int, hours: Long): CalendarEvent {
         val s = ZonedDateTime.of(2026, 12, day, 9, 0, 0, 0, zone)
@@ -97,9 +149,19 @@ class WeekViewModelTest {
                 }
                 override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
             },
+            FakeTasks(),
         ) { ZonedDateTime.of(2026, 12, 6, 23, 0, 0, 0, zone) }
         val monday = ZonedDateTime.of(2026, 11, 30, 0, 0, 0, 0, zone)
         assertEquals(monday, range!!.first)
         assertEquals(monday.plusDays(7), range!!.second)
+    }
+
+    @Test fun failed_complete_after_refresh_does_not_duplicate() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val v = vm(FakeTasks(listOf(tp), failComplete = true, gate = gate)) { emptyList() }
+        v.complete(tp)
+        v.refresh() // el servidor todavía la tiene: vuelve a la lista
+        gate.complete(Unit)
+        assertEquals(TasksSection.Loaded(listOf(tp)), (v.state.value as WeekUiState.Ready).tasks)
     }
 }

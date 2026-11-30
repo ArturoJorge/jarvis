@@ -46,6 +46,16 @@ class ChatTools(
             listOf("titulo", "todo_el_dia", "fecha"),
         ),
         tool(
+            "propose_task",
+            "Propone una tarea (entrega) con fecha. NO la crea: la app muestra una tarjeta y el usuario la confirma.",
+            mapOf(
+                "titulo" to str("Título de la tarea"),
+                "fecha" to str("Fecha de entrega, yyyy-MM-dd"),
+                "notas" to str("Notas opcionales"),
+            ),
+            listOf("titulo", "fecha"),
+        ),
+        tool(
             "save_mail_preference", "Guarda una regla sobre qué mails son (o no) urgentes para el usuario.",
             mapOf("regla" to str("La regla, en palabras del usuario")),
             listOf("regla"),
@@ -55,6 +65,10 @@ class ChatTools(
     suspend fun dispatch(name: String, input: JsonObject): ToolOutcome = when (name) {
         "list_events" -> listEvents(input)
         "propose_event" -> parseEventProposal(input).fold(
+            { ToolOutcome("Propuesta mostrada al usuario; esperando su confirmación.", false, ChatItem.ProposalCard(it, CardStatus.PENDING)) },
+            { ToolOutcome(it.message ?: "Propuesta inválida.", true, null) },
+        )
+        "propose_task" -> parseTaskProposal(input).fold(
             { ToolOutcome("Propuesta mostrada al usuario; esperando su confirmación.", false, ChatItem.ProposalCard(it, CardStatus.PENDING)) },
             { ToolOutcome(it.message ?: "Propuesta inválida.", true, null) },
         )

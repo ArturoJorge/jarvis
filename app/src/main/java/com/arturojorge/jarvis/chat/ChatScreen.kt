@@ -90,21 +90,23 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (editing) {
-                EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
+                when (p) {
+                    is EventProposal -> EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
+                    is TaskProposal -> TaskEditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
+                }
                 return@Column
             }
-            val r = p.repeat
-            if (r != null) {
-                Text(repeatLabel(r.days))
-                Text(if (p.allDay) "Todo el día" else "${p.start} – ${p.end}")
-                Text("Del ${p.date.format(shortDay)} al ${r.until.format(shortDay)}")
-            } else {
-                Text(p.date.format(dayFormat))
-                Text(if (p.allDay) "Todo el día" else "${p.start} – ${p.end}")
+            when (p) {
+                is TaskProposal -> {
+                    Text("Entrega", style = MaterialTheme.typography.labelLarge)
+                    Text(p.title, style = MaterialTheme.typography.titleMedium)
+                    Text(p.due.format(dayFormat))
+                    p.notes?.let { Text(it) }
+                }
+                is EventProposal -> EventSummary(p)
             }
-            Text(p.title, style = MaterialTheme.typography.titleMedium)
             when (card.status) {
-                CardStatus.CONFIRMED -> Text("Agregado a tu calendario ✓")
+                CardStatus.CONFIRMED -> Text(if (p is TaskProposal) "Agregada a tus tareas ✓" else "Agregado a tu calendario ✓")
                 CardStatus.DISCARDED -> Text("Descartado")
                 CardStatus.PENDING, CardStatus.SAVING -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val enabled = card.status == CardStatus.PENDING
@@ -115,6 +117,21 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
             }
         }
     }
+}
+
+
+@Composable
+private fun EventSummary(p: EventProposal) {
+    val r = p.repeat
+    if (r != null) {
+        Text(repeatLabel(r.days))
+        Text(if (p.allDay) "Todo el día" else "${p.start} – ${p.end}")
+        Text("Del ${p.date.format(shortDay)} al ${r.until.format(shortDay)}")
+    } else {
+        Text(p.date.format(dayFormat))
+        Text(if (p.allDay) "Todo el día" else "${p.start} – ${p.end}")
+    }
+    Text(p.title, style = MaterialTheme.typography.titleMedium)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -175,6 +192,30 @@ private fun EditForm(p: EventProposal, onCancel: () -> Unit, onSave: (EventPropo
                 }
             }
             parseEventProposal(json).fold({ onSave(it); onCancel() }, { error = it.message })
+        }) { Text("Guardar") }
+        TextButton(onClick = onCancel) { Text("Cancelar") }
+    }
+}
+
+@Composable
+private fun TaskEditForm(p: TaskProposal, onCancel: () -> Unit, onSave: (TaskProposal) -> Unit) {
+    var title by remember { mutableStateOf(p.title) }
+    var date by remember { mutableStateOf(p.due.toString()) }
+    var notes by remember { mutableStateOf(p.notes.orEmpty()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    OutlinedTextField(title, { title = it }, label = { Text("Título") })
+    OutlinedTextField(date, { date = it }, label = { Text("Entrega (aaaa-mm-dd)") })
+    OutlinedTextField(notes, { notes = it }, label = { Text("Notas") })
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            // Mismas reglas que las propuestas de Claude; no llama a Claude.
+            val json = buildJsonObject {
+                put("titulo", JsonPrimitive(title))
+                put("fecha", JsonPrimitive(date))
+                put("notas", JsonPrimitive(notes))
+            }
+            parseTaskProposal(json).fold({ onSave(it); onCancel() }, { error = it.message })
         }) { Text("Guardar") }
         TextButton(onClick = onCancel) { Text("Cancelar") }
     }

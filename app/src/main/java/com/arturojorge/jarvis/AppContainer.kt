@@ -15,6 +15,7 @@ import com.arturojorge.jarvis.mail.MailSummarizer
 import com.arturojorge.jarvis.settings.ApiKeyStore
 import com.arturojorge.jarvis.settings.SettingsStore
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
+import com.arturojorge.jarvis.tasks.GoogleTasksRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +38,7 @@ class AppContainer(private val context: Context) {
     val httpClient by lazy { OkHttpClient() }
     val googleAuth by lazy { GoogleAuth(context) }
     val calendarRepository by lazy { GoogleCalendarRepository(googleAuth, httpClient) }
+    val tasksRepository by lazy { GoogleTasksRepository(googleAuth, httpClient) }
     val gmailRepository by lazy { GmailRepository(googleAuth, httpClient) }
     val mailSummarizer by lazy { MailSummarizer({ ClaudeFactory.create(apiKeyStore) }, settingsStore) }
     val chatEngine by lazy {

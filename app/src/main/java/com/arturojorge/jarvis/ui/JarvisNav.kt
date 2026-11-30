@@ -84,7 +84,7 @@ fun JarvisNav() {
             }
             composable("chat") {
                 val vm: ChatViewModel = viewModel(factory = viewModelFactory {
-                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.urgencyRulesStore) }
+                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.tasksRepository, c.urgencyRulesStore) }
                 })
                 ChatScreen(vm)
             }
@@ -96,7 +96,7 @@ fun JarvisNav() {
             }
             composable("week") {
                 val vm: WeekViewModel = viewModel(factory = viewModelFactory {
-                    initializer { WeekViewModel(c.calendarRepository) { ZonedDateTime.now() } }
+                    initializer { WeekViewModel(c.calendarRepository, c.tasksRepository) { ZonedDateTime.now() } }
                 })
                 WeekScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }

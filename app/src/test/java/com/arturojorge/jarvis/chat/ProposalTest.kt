@@ -93,4 +93,15 @@ class ProposalTest {
         assertEquals("Todos los lunes, miércoles y viernes", repeatLabel(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)))
         assertEquals("Todos los sábados y domingos", repeatLabel(setOf(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY)))
     }
+
+    @Test fun task_valid() = assertEquals(
+        TaskProposal("TP de Álgebra", LocalDate.of(2026, 12, 4), "Grupo 3"),
+        parseTaskProposal(input("titulo" to " TP de Álgebra ", "fecha" to "2026-12-04", "notas" to "Grupo 3")).getOrThrow(),
+    )
+
+    @Test fun task_blank_title_is_error() =
+        assertEquals("titulo no puede estar vacío", parseTaskProposal(input("titulo" to " ", "fecha" to "2026-12-04")).exceptionOrNull()?.message)
+
+    @Test fun task_bad_date_is_error() =
+        assertEquals("fecha inválida; usa yyyy-MM-dd", parseTaskProposal(input("titulo" to "TP", "fecha" to "4/12")).exceptionOrNull()?.message)
 }

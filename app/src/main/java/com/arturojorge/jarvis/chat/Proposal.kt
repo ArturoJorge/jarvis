@@ -25,6 +25,9 @@ data class EventProposal(
     val repeat: Repeat? = null,
 ) : Proposal
 
+/** Tarea (entrega) de Google Tasks; Tasks solo guarda la fecha. */
+data class TaskProposal(val title: String, val due: LocalDate, val notes: String?) : Proposal
+
 /** Serie semanal: los días elegidos, hasta [until] inclusive. */
 data class Repeat(val days: Set<DayOfWeek>, val until: LocalDate)
 
@@ -34,9 +37,16 @@ enum class CardStatus { PENDING, SAVING, CONFIRMED, DISCARDED }
 sealed interface ChatItem {
     data class User(val text: String) : ChatItem
     data class Assistant(val text: String) : ChatItem
-    data class ProposalCard(val proposal: EventProposal, val status: CardStatus) : ChatItem
+    data class ProposalCard(val proposal: Proposal, val status: CardStatus) : ChatItem
     data class RuleSaved(val rule: String) : ChatItem
     data class ErrorNote(val text: String) : ChatItem
+}
+
+fun parseTaskProposal(input: JsonObject): Result<TaskProposal> = runCatching {
+    fun str(k: String) = (input[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+    val title = str("titulo") ?: error("titulo no puede estar vacío")
+    val due = str("fecha")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: error("fecha inválida; usa yyyy-MM-dd")
+    TaskProposal(title, due, str("notas"))
 }
 
 fun parseEventProposal(input: JsonObject): Result<EventProposal> = runCatching {

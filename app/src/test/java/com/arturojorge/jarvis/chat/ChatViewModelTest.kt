@@ -1,5 +1,6 @@
 package com.arturojorge.jarvis.chat
 
+import com.arturojorge.jarvis.tasks.TasksRepository
 import com.anthropic.models.messages.MessageParam
 import com.arturojorge.jarvis.calendar.CalendarRepository
 import com.arturojorge.jarvis.settings.SettingsStore
@@ -37,6 +38,12 @@ class ChatViewModelTest {
         }
     }
     private val rules = UrgencyRulesStore(inMemoryDataStore())
+    private val createdTasks = mutableListOf<String>()
+    private val tasks = object : TasksRepository {
+        override suspend fun pending(dueBefore: LocalDate) = emptyList<com.arturojorge.jarvis.tasks.TaskItem>()
+        override suspend fun create(title: String, due: LocalDate, notes: String?) { createdTasks += title }
+        override suspend fun complete(id: String) = error("no se usa")
+    }
     private val engine = object : ChatEngine({ null }, ChatTools(calendar, rules, zone), SettingsStore(inMemoryDataStore()), { ZonedDateTime.now(zone) }) {
         override suspend fun send(history: List<MessageParam>, userText: String) =
             ChatTurn(history, listOf(ChatItem.ProposalCard(proposal, CardStatus.PENDING)))
@@ -45,7 +52,7 @@ class ChatViewModelTest {
     private fun ChatViewModel.card() = items.value.filterIsInstance<ChatItem.ProposalCard>().single()
 
     @Test fun double_confirm_creates_once() {
-        val vm = ChatViewModel(engine, calendar, rules)
+        val vm = ChatViewModel(engine, calendar, tasks, rules)
         vm.send("el jueves a las 5 dentista")
         val pending = vm.card()
         vm.confirm(pending)
@@ -60,5 +67,19 @@ class ChatViewModelTest {
         gate.complete(Unit)
         assertEquals(1, creates)
         assertEquals(ChatItem.ProposalCard(proposal, CardStatus.CONFIRMED), vm.card())
+    }
+
+    @Test fun confirm_task_creates_task_not_event() {
+        val task = TaskProposal("TP", LocalDate.of(2026, 12, 4), null)
+        val taskEngine = object : ChatEngine({ null }, ChatTools(calendar, rules, zone), SettingsStore(inMemoryDataStore()), { ZonedDateTime.now(zone) }) {
+            override suspend fun send(history: List<MessageParam>, userText: String) =
+                ChatTurn(history, listOf(ChatItem.ProposalCard(task, CardStatus.PENDING)))
+        }
+        val vm = ChatViewModel(taskEngine, calendar, tasks, rules)
+        vm.send("entrega del TP el jueves")
+        vm.confirm(vm.card())
+        assertEquals(listOf("TP"), createdTasks)
+        assertEquals(0, creates)
+        assertEquals(CardStatus.CONFIRMED, vm.card().status)
     }
 }

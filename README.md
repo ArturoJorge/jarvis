@@ -11,7 +11,7 @@ Cuatro pestañas y un aviso:
 | Pestaña | Qué muestra |
 |---|---|
 | **Mañana** | Primer evento de mañana, hora de alarma sugerida (inicio − tiempo de preparación) y botón "Poner alarma a las HH:MM" que abre el reloj de Android con la hora cargada. Lista el resto del día. |
-| **Chat** | Conversación con Claude para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos. Los eventos se crean **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
+| **Chat** | Conversación con Claude para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos, sueltos o semanales ("inglés lunes y miércoles de 18 a 19:30 hasta fin de junio"). Los eventos se crean **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
 | **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude, con los urgentes marcados y el motivo. Se reutiliza el resumen del día ("Resumen de las HH:MM"); **Actualizar** genera uno nuevo. Al tocar un mail se abre en Gmail. |
 | **Semana** | Barras con las horas ocupadas de cada día; al tocar un día aparecen sus eventos. |
 
@@ -80,7 +80,6 @@ com.arturojorge.jarvis
 
 ## Hoja de ruta (v2 y después)
 
-- Eventos repetidos.
 - **Google Tasks**: crear tareas con fecha de entrega y marcarlas como completadas.
 - Tiempo de traslado según la ubicación del evento.
 

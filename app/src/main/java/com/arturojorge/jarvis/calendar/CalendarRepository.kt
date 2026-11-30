@@ -6,9 +6,6 @@ import com.arturojorge.jarvis.google.call
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -38,19 +35,7 @@ class GoogleCalendarRepository(
     }
 
     override suspend fun createEvent(p: EventProposal) {
-        val zone = ZoneId.systemDefault()
-        val body = buildJsonObject {
-            put("summary", p.title)
-            p.description?.let { put("description", it) }
-            if (p.allDay) {
-                putJsonObject("start") { put("date", p.date.toString()) }
-                putJsonObject("end") { put("date", p.date.plusDays(1).toString()) }
-            } else {
-                fun at(t: java.time.LocalTime?) = p.date.atTime(t).atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
-                putJsonObject("start") { put("dateTime", at(p.start)); put("timeZone", zone.id) }
-                putJsonObject("end") { put("dateTime", at(p.end)); put("timeZone", zone.id) }
-            }
-        }.toString()
+        val body = eventRequestBody(p, ZoneId.systemDefault())
         val req = Request.Builder().url(EVENTS_URL).post(body.toRequestBody("application/json".toMediaType()))
         // No se lee el cuerpo: tras un 2xx el evento existe y nada debe fallar (evita duplicados al reintentar).
         auth.call(http, req, readBody = false)

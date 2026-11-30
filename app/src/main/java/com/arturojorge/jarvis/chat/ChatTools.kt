@@ -28,7 +28,7 @@ class ChatTools(
         ),
         tool(
             "propose_event",
-            "Propone un evento suelto. NO lo crea: la app muestra una tarjeta y el usuario lo confirma.",
+            "Propone un evento suelto o una serie semanal. NO lo crea: la app muestra una tarjeta y el usuario lo confirma.",
             mapOf(
                 "titulo" to str("Título del evento"),
                 "todo_el_dia" to mapOf("type" to "boolean", "description" to "true si es de día completo"),
@@ -36,6 +36,12 @@ class ChatTools(
                 "inicio" to str("Hora de inicio, HH:mm (obligatoria si no es de día completo)"),
                 "fin" to str("Hora de fin, HH:mm (opcional; por defecto inicio + 1 h)"),
                 "descripcion" to str("Descripción opcional"),
+                "dias" to mapOf(
+                    "type" to "array",
+                    "items" to mapOf("type" to "string", "enum" to DAY_NAMES),
+                    "description" to "Días de la semana en que se repite (solo para series semanales)",
+                ),
+                "hasta" to str("Último día de la serie, yyyy-MM-dd (obligatorio si hay dias)"),
             ),
             listOf("titulo", "todo_el_dia", "fecha"),
         ),
@@ -92,7 +98,7 @@ class ChatTools(
 
         fun str(description: String) = mapOf("type" to "string", "description" to description)
 
-        fun tool(name: String, description: String, props: Map<String, Map<String, String>>, required: List<String>) =
+        fun tool(name: String, description: String, props: Map<String, Map<String, Any>>, required: List<String>) =
             Tool.builder()
                 .name(name)
                 .description(description)

@@ -2,6 +2,7 @@ package com.arturojorge.jarvis.notify
 
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.google.AuthRequiredException
+import com.arturojorge.jarvis.mail.DailySummary
 import com.arturojorge.jarvis.tomorrow.DayWindow
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -11,6 +12,47 @@ sealed interface MorningMessage {
     data object Empty : MorningMessage
     data object ReconnectGoogle : MorningMessage
     data object Failed : MorningMessage
+}
+
+sealed interface MorningMails {
+    data object None : MorningMails
+    data object Failed : MorningMails
+    /** Pares (remitente, resumen). */
+    data class Urgent(val lines: List<Pair<String, String>>) : MorningMails
+}
+
+fun senderName(from: String): String =
+    from.substringBefore('<').trim().trim('"').ifEmpty { from.trim().removeSurrounding("<", ">") }
+
+fun morningMails(daily: DailySummary?): MorningMails {
+    if (daily == null) return MorningMails.None
+    val byId = daily.mails.associateBy { it.id }
+    val lines = daily.summary.mails.filter { it.urgente }.mapNotNull { v -> byId[v.id]?.let { senderName(it.from) to v.resumen } }
+    return if (lines.isEmpty()) MorningMails.None else MorningMails.Urgent(lines)
+}
+
+private const val MAX_URGENT_LINES = 3
+
+/** Título y cuerpo del aviso. Los errores de calendario ignoran los mails. */
+fun morningContent(msg: MorningMessage, mails: MorningMails): Pair<String, String?> {
+    val extra = when (mails) {
+        MorningMails.None -> emptyList()
+        MorningMails.Failed -> listOf("No pude resumir tus mails")
+        is MorningMails.Urgent ->
+            mails.lines.take(MAX_URGENT_LINES).map { (from, resumen) -> "Urgente: $from · $resumen" } +
+                listOfNotNull(mails.lines.size.minus(MAX_URGENT_LINES).takeIf { it > 0 }?.let { "y $it más" })
+    }
+    val urgentTitle = (mails as? MorningMails.Urgent)?.lines?.size?.let { " · $it ${if (it == 1) "mail urgente" else "mails urgentes"}" }.orEmpty()
+    return when (msg) {
+        is MorningMessage.Agenda -> {
+            val n = msg.events.size
+            val events = msg.events.map { if (it.allDay) "Todo el día · ${it.title}" else "${it.start?.format(hhmm).orEmpty()} ${it.title}" }
+            "Hoy: $n ${if (n == 1) "evento" else "eventos"}$urgentTitle" to (events + extra).joinToString("\n")
+        }
+        MorningMessage.Empty -> "Hoy no tienes eventos$urgentTitle" to extra.joinToString("\n").ifEmpty { null }
+        MorningMessage.ReconnectGoogle -> RECONNECT to null
+        MorningMessage.Failed -> FAILED to null
+    }
 }
 
 /** Hoy de [dayStart] a [dayStart] de mañana: el aviso se dispara a dayStart, así que el día es siempre hoy. */

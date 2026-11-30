@@ -12,16 +12,16 @@ Cuatro pestañas y un aviso:
 |---|---|
 | **Mañana** | Primer evento de mañana, hora de alarma sugerida (inicio − tiempo de preparación) y botón "Poner alarma a las HH:MM" que abre el reloj de Android con la hora cargada. Lista el resto del día. |
 | **Chat** | Conversación con Claude para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos. Los eventos se crean **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
-| **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude, con los urgentes marcados y el motivo. Al tocar un mail se abre en Gmail. |
+| **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude, con los urgentes marcados y el motivo. Se reutiliza el resumen del día ("Resumen de las HH:MM"); **Actualizar** genera uno nuevo. Al tocar un mail se abre en Gmail. |
 | **Semana** | Barras con las horas ocupadas de cada día; al tocar un día aparecen sus eventos. |
 
 **Avisos** (notificaciones locales):
 - **De la noche** (por defecto 20:00): primer evento de mañana y alarma sugerida.
-- **De la mañana** (a la hora de inicio del día, por defecto 06:00): agenda de hoy. No usa Claude.
+- **De la mañana** (a la hora de inicio del día, por defecto 06:00): agenda de hoy y, si está activado en Ajustes, los mails urgentes (hasta 3). El resumen se guarda y la pestaña Mails lo reutiliza: una llamada a la API por día. Si la API falla o no tiene saldo, la agenda llega igual.
 
 Si falla la autenticación, el aviso lo dice ("Reconecta Google") en vez de quedar en silencio.
 
-**Ajustes**: clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
+**Ajustes**: clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), interruptor de mails urgentes en el aviso de la mañana, modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
 
 ## Capturas
 
@@ -82,7 +82,6 @@ com.arturojorge.jarvis
 
 - Eventos repetidos.
 - **Google Tasks**: crear tareas con fecha de entrega y marcarlas como completadas.
-- Aviso de la mañana con mails urgentes: el resumen se genera y guarda una vez al día y la pestaña Mails lo reutiliza (una llamada a la API por día, salvo que toques Actualizar).
 - Tiempo de traslado según la ubicación del evento.
 
 ## Guía de credenciales

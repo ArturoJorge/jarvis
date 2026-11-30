@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun MailsScreen(vm: MailsViewModel, onOpenSettings: () -> Unit) {
@@ -56,11 +58,13 @@ fun MailsScreen(vm: MailsViewModel, onOpenSettings: () -> Unit) {
             }
             is MailsUiState.Ready -> {
                 Button(onClick = vm::refresh) { Text("Actualizar") }
-                Text(s.summary.resumenGeneral)
+                Text("Resumen de las ${s.daily.at.withZoneSameInstant(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))}", style = MaterialTheme.typography.titleSmall)
+                Text(s.daily.summary.resumenGeneral)
+                val items = s.daily.mails.associateBy { it.id }
                 // Solo veredictos con un id que mandamos; urgentes primero (sortedBy es estable).
-                val verdicts = s.summary.mails.filter { it.id in s.items }.sortedBy { !it.urgente }
-                verdicts.forEach { MailRow(s.items.getValue(it.id), it) }
-                val rest = s.items.values.filter { m -> verdicts.none { it.id == m.id } }
+                val verdicts = s.daily.summary.mails.filter { it.id in items }.sortedBy { !it.urgente }
+                verdicts.forEach { MailRow(items.getValue(it.id), it) }
+                val rest = items.values.filter { m -> verdicts.none { it.id == m.id } }
                 if (rest.isNotEmpty()) {
                     Text("Sin clasificar", style = MaterialTheme.typography.titleSmall)
                     rest.forEach { MailRow(it, null) }
@@ -71,7 +75,7 @@ fun MailsScreen(vm: MailsViewModel, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun MailRow(mail: MailItem, v: MailVerdict?) {
+private fun MailRow(mail: SavedMail, v: MailVerdict?) {
     val context = LocalContext.current
     val urgent = v?.urgente == true
     Column(

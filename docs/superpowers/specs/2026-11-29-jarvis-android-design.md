@@ -28,7 +28,7 @@ Es también un **proyecto de portafolio** y una forma de **aprender Kotlin**. El
 5. **Pantalla "Mails"**: resumen de los mails recientes hecho por Claude, con los urgentes marcados y una línea de por qué lo son. La urgencia la decide **el criterio de Claude más las preferencias que el usuario va enseñando** (ver abajo). *(Decisión del diseño)* Al tocar un mail se abre en la app de Gmail.
 5b. **Preferencias de urgencia que aprenden con el uso**: si el usuario dice en el chat algo como "los mails de la facultad siempre son urgentes" o "los del banco no me importan", la app lo guarda como una regla en texto y la incluye en cada resumen siguiente. *(Decisión del diseño)* Se guarda al momento con un mensaje "Guardé: …" y un botón Deshacer. Todas las reglas se pueden ver y borrar en Ajustes.
 6. **Pantalla "Semana"**: gráfico de horas ocupadas por día de la semana actual, calculado con los datos del calendario.
-7. **Ajustes**: clave de Claude, conexión con Google, tiempo de preparación (por defecto 60 min), hora del aviso (por defecto 20:00).
+7. **Ajustes**: clave de Claude, conexión con Google, tiempo de preparación (por defecto 60 min), hora del aviso (por defecto 20:00), hora de inicio del día (por defecto 06:00).
 8. **README de portafolio**: qué hace, capturas o video, arquitectura, y una guía paso a paso para crear las credenciales propias de Google Cloud y Anthropic.
 
 ### Cálculo de la alarma (lo comparten la pantalla "Mañana" y el aviso)
@@ -38,7 +38,7 @@ Es también un **proyecto de portafolio** y una forma de **aprender Kotlin**. El
 - Se ignoran los eventos de día completo.
 - Si mañana no hay eventos con hora, se muestra "Mañana no tienes nada temprano" y no se sugiere alarma.
 - Es un cálculo determinista en Kotlin, **sin Claude**: no tiene costo y es fácil de testear.
-- *(Decisión del diseño)* **Qué es "mañana"**: el "día de mañana" empieza a las 04:00. Si se abre la app entre las 00:00 y las 03:59, "Mañana" muestra el día que está empezando y no el siguiente. Para la alarma solo cuentan los eventos que empiezan desde las 04:00; uno a las 00:30 se considera parte de "esta noche" y no genera alarma.
+- **Qué es "mañana"**: el día empieza a la **hora de inicio del día**, configurable en Ajustes (por defecto **06:00**, decidido por el usuario). Si se abre la app antes de esa hora, "Mañana" muestra el día que está empezando y no el siguiente. Para la alarma solo cuentan los eventos que empiezan desde esa hora; uno a las 00:30 se considera parte de "esta noche" y no genera alarma.
 
 ## No objetivos (v1)
 

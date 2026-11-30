@@ -18,8 +18,8 @@
 - Gmail es solo lectura. Nunca se crea un evento sin que el usuario toque **Confirmar**.
 - En v1 solo eventos sueltos, con hora o de día completo. Nada de repetidos ni Google Tasks (eso es v2), pero `Proposal` es una `sealed interface` para poder sumar tipos después.
 - Duración por defecto de un evento con hora: 1 h.
-- "Mañana" empieza a las 04:00 (ver Task 2). Para la alarma se ignoran los eventos de día completo.
-- Valores por defecto: preparación 60 min, aviso 20:00, modelo `claude-opus-5-5`.
+- "Mañana" empieza a la hora de inicio del día, configurable (por defecto 06:00; ver Task 2). Para la alarma se ignoran los eventos de día completo.
+- Valores por defecto (todos configurables en Ajustes): preparación 60 min, aviso 20:00, inicio del día 06:00, modelo `claude-opus-5-5`.
 - Claude: SDK oficial `anthropic-java`. No enviar `thinking` (en Opus 5.5 siempre está activo). Fijar el effort explícitamente: `LOW` en el chat y `MEDIUM` en el resumen de mails. No usar `tool_choice` forzado ni prefill. Se llama a Claude solo desde el chat y desde el resumen de mails.
 - La clave de Claude se guarda cifrada con Android Keystore (AES-GCM). Nunca va en texto plano, en logs ni en el repo.
 - Textos de la UI en español neutro tuteando, como en el spec (por ejemplo "Reconecta Google"). Los textos fijos que da este plan se copian tal cual.
@@ -66,16 +66,20 @@
 - Produces:
   - `data class CalendarEvent(val id: String, val title: String, val allDay: Boolean, val date: LocalDate, val start: ZonedDateTime?, val end: ZonedDateTime?)`. Si `allDay`, `start` y `end` son null.
   - `data class DayWindow(val day: LocalDate, val from: ZonedDateTime, val to: ZonedDateTime)`
-  - `fun tomorrowWindow(now: ZonedDateTime): DayWindow`. Si `now.hour < 4`, el día objetivo es hoy; si no, mañana. `from` = día objetivo 04:00 y `to` = día siguiente 04:00, en la zona de `now`.
+  - `fun tomorrowWindow(now: ZonedDateTime, dayStart: LocalTime): DayWindow`. Si `now.toLocalTime() < dayStart`, el día objetivo es hoy; si no, mañana. `from` = día objetivo a `dayStart` y `to` = día siguiente a `dayStart`, en la zona de `now`.
   - `sealed interface AlarmSuggestion { data class Suggested(val first: CalendarEvent, val alarmAt: ZonedDateTime) : AlarmSuggestion; data object NothingEarly : AlarmSuggestion }`
   - `fun suggestAlarm(events: List<CalendarEvent>, window: DayWindow, prep: Duration): AlarmSuggestion`. Toma el evento con hora de menor `start` tal que `from <= start < to`, y la alarma es `start - prep`.
 
 - [ ] **Step 1: Escribir tests**
-  - `window_at_2100_targets_next_day`: ahora = 2026-12-02T21:00-03:00, entonces `day == 2026-12-03` y `from == 2026-12-03T04:00-03:00`.
-  - `window_at_0130_targets_same_day`: ahora = 2026-12-03T01:30-03:00, entonces `day == 2026-12-03`.
+  - Todos los tests usan `dayStart = 06:00` salvo que se diga otra cosa.
+  - `window_at_2100_targets_next_day`: ahora = 2026-12-02T21:00-03:00, entonces `day == 2026-12-03` y `from == 2026-12-03T06:00-03:00`.
+  - `window_at_0530_targets_same_day`: ahora = 2026-12-03T05:30-03:00, entonces `day == 2026-12-03`.
+  - `window_at_exactly_day_start_targets_next_day`: ahora = 2026-12-03T06:00-03:00, entonces `day == 2026-12-04`.
+  - `custom_day_start_is_respected`: `dayStart = 04:00`, ahora = 2026-12-03T05:00-03:00, entonces `day == 2026-12-04`.
   - `alarm_is_first_timed_event_minus_prep`: eventos a las 14:00 y a las 09:00 y prep = 75 min, entonces `Suggested(first = el de 09:00, alarmAt = 07:45)`.
   - `all_day_events_are_ignored`: solo un evento de día completo, entonces `NothingEarly`.
-  - `event_before_0400_is_ignored`: evento a las 00:30 del día objetivo más otro a las 10:00, entonces la alarma sale del de 10:00.
+  - `event_before_day_start_is_ignored`: eventos a las 00:30 y a las 05:30 del día objetivo más otro a las 10:00, entonces la alarma sale del de 10:00.
+  - `event_exactly_at_day_start_counts`: evento a las 06:00 da `Suggested` con ese evento.
   - `no_events_gives_nothing_early`: lista vacía, entonces `NothingEarly`.
   - `dst_day_uses_wall_clock`: zona `Europe/Madrid`, día objetivo 2027-03-28 (cambio de hora), evento a las 09:00 locales y prep = 60 min, entonces `alarmAt.toLocalTime() == 08:00`.
 - [ ] **Step 2: Correr** `./gradlew testDebugUnitTest --tests "*TomorrowTest"`. Esperado: FAIL (no compila).
@@ -114,7 +118,7 @@
 
 **Interfaces:**
 - Produces:
-  - `data class Settings(val prepMinutes: Int = 60, val notifyAt: LocalTime = LocalTime.of(20, 0), val model: String = "claude-opus-5-5")`
+  - `data class Settings(val prepMinutes: Int = 60, val notifyAt: LocalTime = LocalTime.of(20, 0), val dayStart: LocalTime = LocalTime.of(6, 0), val model: String = "claude-opus-5-5")`
   - `class SettingsStore(dataStore: DataStore<Preferences>)` con `val settings: Flow<Settings>`, `suspend fun update(transform: (Settings) -> Settings)`.
   - `class UrgencyRulesStore(dataStore: DataStore<Preferences>)` con `val rules: Flow<List<String>>`, `suspend fun add(rule: String)`, `suspend fun remove(rule: String)`. Las reglas se recortan con trim, no se aceptan vacías y no se duplican sin importar mayúsculas.
   - `class ApiKeyStore(context: Context)` con `suspend fun save(key: String)`, `suspend fun load(): String?`, `suspend fun clear()`. Cifra con AES-GCM usando una clave del `AndroidKeyStore` (alias `jarvis_claude_key`) y guarda IV + texto cifrado en DataStore.
@@ -124,7 +128,7 @@
   - `add_trims_and_dedupes`: `add(" Facultad urgente ")` y después `add("facultad urgente")` dejan `rules == ["Facultad urgente"]`.
   - `blank_rule_ignored`: `add("  ")` deja la lista vacía.
   - `remove_deletes_rule`.
-  - `settings_defaults`: un store vacío da `Settings(60, 20:00, "claude-opus-5-5")`.
+  - `settings_defaults`: un store vacío da `Settings(60, 20:00, 06:00, "claude-opus-5-5")`.
 - [ ] **Step 2: Correr** `--tests "*UrgencyRulesTest"`. Esperado: FAIL.
 - [ ] **Step 3: Implementar** los tres stores y registrarlos en `AppContainer`. `ApiKeyStore` no tiene test unitario porque el Keystore no existe en la JVM: se verifica a mano en la Task 6.
 - [ ] **Step 4: Correr.** Esperado: PASS.
@@ -177,7 +181,7 @@
   - `fun setAlarmIntent(time: LocalTime, label: String): Intent`, con `AlarmClock.ACTION_SET_ALARM`, `EXTRA_HOUR`, `EXTRA_MINUTES`, `EXTRA_MESSAGE` y `EXTRA_SKIP_UI = false`.
   - Rutas de `JarvisNav`: `"tomorrow"`, `"chat"`, `"mails"`, `"week"`, `"settings"`. Barra inferior con Mañana · Chat · Mails · Semana, y Ajustes desde un ícono en la barra superior. `"chat"`, `"mails"` y `"week"` muestran un placeholder hasta las Tasks 8, 9 y 10.
   - Textos fijos: "Mañana no tienes nada temprano" (para `NothingEarly`) y el botón "Poner alarma a las HH:MM".
-  - Ajustes: campo de clave de Claude (enmascarado, con botones Guardar y Borrar), botón "Conectar Google", tiempo de preparación en minutos, hora del aviso, modelo (texto libre, por defecto `claude-opus-5-5`) y la lista de reglas de urgencia con un botón para borrar cada una.
+  - Ajustes: campo de clave de Claude (enmascarado, con botones Guardar y Borrar), botón "Conectar Google", tiempo de preparación en minutos, hora del aviso, hora de inicio del día, modelo (texto libre, por defecto `claude-opus-5-5`) y la lista de reglas de urgencia con un botón para borrar cada una.
 
 - [ ] **Step 1: Tests de `TomorrowViewModel`** con un `CalendarRepository` falso y un `clock` fijo:
   - `ready_state_contains_suggestion`: evento a las 09:00 y prep 60 dan `Ready` con `Suggested(alarmAt = 08:00)`.

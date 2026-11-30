@@ -1,7 +1,10 @@
 package com.arturojorge.jarvis.settings
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,5 +15,18 @@ class SettingsStoreTest {
         assertTrue(store.settings.first().morningMails)
         store.update { it.copy(morningMails = false) }
         assertFalse(store.settings.first().morningMails)
+    }
+
+    @Test fun theme_defaults_to_auto_and_persists() = runTest {
+        val store = SettingsStore(inMemoryDataStore())
+        assertEquals(ThemeChoice.AUTO, store.settings.first().theme)
+        store.update { it.copy(theme = ThemeChoice.NOCHE) }
+        assertEquals(ThemeChoice.NOCHE, store.settings.first().theme)
+    }
+
+    @Test fun unknown_theme_falls_back_to_auto() = runTest {
+        val ds = inMemoryDataStore()
+        ds.edit { it[stringPreferencesKey("theme")] = "NEON" }
+        assertEquals(ThemeChoice.AUTO, SettingsStore(ds).settings.first().theme)
     }
 }

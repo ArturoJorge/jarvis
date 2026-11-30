@@ -21,7 +21,7 @@ Cuatro pestañas y un aviso:
 
 Si falla la autenticación, el aviso lo dice ("Reconecta Google") en vez de quedar en silencio.
 
-**Ajustes**: clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), interruptor de mails urgentes en el aviso de la mañana, modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
+**Ajustes**: tema (según la hora del día —Mañana, Mediodía, Atardecer, Noche—, uno fijo o Material You), clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), interruptor de mails urgentes en el aviso de la mañana, modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
 
 ## Capturas
 

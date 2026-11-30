@@ -5,13 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.calendar.CalendarRepository
+import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.google.AuthRequiredException
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +40,8 @@ class WeekViewModel(
 
     init { refresh() }
 
+    private companion object { const val GENERIC = "Algo salió mal. Intenta de nuevo." }
+
     fun refresh() {
         job?.cancel()
         _state.value = WeekUiState.Loading
@@ -50,15 +52,13 @@ class WeekViewModel(
                 val from = start.atStartOfDay(now.zone)
                 val events = calendar.listEvents(from, from.plusDays(7))
                 val hours = hoursPerDay(events, start, now.zone)
+                if (_selectedDay.value !in start..start.plusDays(6)) _selectedDay.value = now.toLocalDate()
                 WeekUiState.Ready(hours, hours.values.sum(), eventsPerDay(events, start, now.zone))
             } catch (e: AuthRequiredException) {
                 WeekUiState.NeedsGoogle(e.consent)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: VirtualMachineError) {
-                throw e
             } catch (e: Throwable) {
-                WeekUiState.Error(userMessageFor(e))
+                e.rethrowFatal()
+                WeekUiState.Error(userMessageFor(e, GENERIC))
             }
         }
     }

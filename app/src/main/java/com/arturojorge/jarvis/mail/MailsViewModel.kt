@@ -3,12 +3,12 @@ package com.arturojorge.jarvis.mail
 import android.app.PendingIntent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.google.AuthRequiredException
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
 import java.time.Duration
 import java.time.ZonedDateTime
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,9 +57,8 @@ class MailsViewModel(
                 }
             } catch (e: AuthRequiredException) {
                 MailsUiState.NeedsGoogle(e.consent)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                e.rethrowFatal()
                 MailsUiState.Error(userMessageFor(e))
             }
         }

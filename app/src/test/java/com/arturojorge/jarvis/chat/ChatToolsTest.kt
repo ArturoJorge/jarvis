@@ -55,6 +55,23 @@ class ChatToolsTest {
         assertTrue(rules.rules.first().contains("Los mails de la facultad son urgentes"))
     }
 
+    @Test fun save_duplicate_preference_says_so_and_has_no_undo_item() = runTest {
+        tools.dispatch("save_mail_preference", obj("regla" to "Facultad urgente"))
+        val o = tools.dispatch("save_mail_preference", obj("regla" to "facultad urgente"))
+        assertEquals("Esa regla ya existía.", o.resultText)
+        assertNull(o.item)
+    }
+
+    @Test fun save_preference_item_carries_normalized_rule() = runTest {
+        val o = tools.dispatch("save_mail_preference", obj("regla" to "  Facultad urgente  "))
+        assertEquals(ChatItem.RuleSaved("Facultad urgente"), o.item)
+    }
+
+    @Test fun list_events_includes_weekday() = runTest {
+        val o = tools.dispatch("list_events", obj("desde" to "2026-12-03", "hasta" to "2026-12-03"))
+        assertTrue(o.resultText, o.resultText.lines()[0].startsWith("2026-12-03 (jueves) "))
+    }
+
     @Test fun list_events_formats_lines() = runTest {
         val o = tools.dispatch("list_events", obj("desde" to "2026-12-03", "hasta" to "2026-12-03"))
         val lines = o.resultText.lines()

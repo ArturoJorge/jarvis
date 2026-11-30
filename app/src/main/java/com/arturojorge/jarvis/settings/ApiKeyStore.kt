@@ -6,6 +6,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import java.security.KeyStore
@@ -14,7 +16,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private val Context.apiKeyDataStore by preferencesDataStore("api_key")
+private val Context.apiKeyDataStore by preferencesDataStore("api_key", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
 
 /** Guarda la clave de Claude cifrada con AES-GCM; la clave AES vive en el AndroidKeyStore. */
 class ApiKeyStore(context: Context) {

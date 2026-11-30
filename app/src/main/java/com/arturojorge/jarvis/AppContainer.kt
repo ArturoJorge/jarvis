@@ -1,6 +1,8 @@
 package com.arturojorge.jarvis
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.arturojorge.jarvis.calendar.GoogleCalendarRepository
 import com.arturojorge.jarvis.chat.ChatEngine
@@ -19,8 +21,8 @@ import okhttp3.OkHttpClient
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-private val Context.settingsDataStore by preferencesDataStore("settings")
-private val Context.rulesDataStore by preferencesDataStore("urgency_rules")
+private val Context.settingsDataStore by preferencesDataStore("settings", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
+private val Context.rulesDataStore by preferencesDataStore("urgency_rules", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
 
 /** Contenedor de dependencias; se completa en las tareas siguientes. */
 class AppContainer(private val context: Context) {

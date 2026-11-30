@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anthropic.models.messages.MessageParam
 import com.arturojorge.jarvis.calendar.CalendarRepository
+import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.google.AuthRequiredException
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -36,9 +36,8 @@ class ChatViewModel(
                 val turn = engine.send(history, t)
                 history = turn.history
                 _items.update { it + turn.items }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                e.rethrowFatal()
                 _items.update { it + ChatItem.ErrorNote(userMessageFor(e)) }
             } finally {
                 _busy.value = false
@@ -55,11 +54,10 @@ class ChatViewModel(
                 calendar.createEvent(card.proposal)
                 replace(saving, saving.copy(status = CardStatus.CONFIRMED))
                 return@launch
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: AuthRequiredException) {
                 "Reconecta Google en Ajustes."
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                e.rethrowFatal()
                 "No se pudo crear el evento. Revisa tu conexión."
             }
             _items.update { l -> l.map { if (it === saving) card else it } + ChatItem.ErrorNote(note) }

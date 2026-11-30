@@ -1,21 +1,120 @@
 # Jarvis
 
-App Android personal que conecta Google Calendar, Gmail y Claude.
+Asistente personal para Android que conecta **Google Calendar**, **Gmail** y **Claude**. Escribes "el jueves a las 5 dentista" y lo anota en tu calendario (después de que lo confirmes), te avisa de noche a qué hora conviene despertarse, resume tus mails marcando los urgentes y muestra qué tan cargada está la semana.
 
-## Stack
+Todo corre en el teléfono: **no hay servidor**. Es un proyecto personal y de portafolio, hecho en Kotlin + Jetpack Compose.
 
-- Kotlin + Jetpack Compose (Material 3), Navigation Compose
-- WorkManager y DataStore
-- Google Sign-In y APIs de Calendar y Gmail (OkHttp + kotlinx.serialization)
-- Claude vía `anthropic-java`
-- Gráficos con barras en Compose
+## Qué hace
 
-Diseño: `docs/superpowers/specs/2026-11-29-jarvis-android-design.md`.
+Cuatro pestañas y un aviso:
 
-## Estado
+| Pestaña | Qué muestra |
+|---|---|
+| **Mañana** | Primer evento de mañana, hora de alarma sugerida (inicio − tiempo de preparación) y botón "Poner alarma a las HH:MM" que abre el reloj de Android con la hora cargada. Lista el resto del día. |
+| **Chat** | Conversación con Claude para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos. Los eventos se crean **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
+| **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude, con los urgentes marcados y el motivo. Al tocar un mail se abre en Gmail. |
+| **Semana** | Barras con las horas ocupadas de cada día; al tocar un día aparecen sus eventos. |
 
-En desarrollo.
+**Avisos** (notificaciones locales):
+- **De la noche** (por defecto 20:00): primer evento de mañana y alarma sugerida.
+- **De la mañana** (a la hora de inicio del día, por defecto 06:00): agenda de hoy. No usa Claude.
 
-## Notas
+Si falla la autenticación, el aviso lo dice ("Reconecta Google") en vez de quedar en silencio.
 
-- **Fallbacks de Claude**: el SDK Java (3.14.0) expone `fallbacks: "default"` solo en el builder beta (`client.beta().messages()`, `fallbacksDefault()`), que usa otros tipos (`BetaMessageParam`, `BetaTool`…). El chat usa la API no beta, así que no los envía: si Claude rechaza (`stop_reason: refusal`), la app muestra "Claude no pudo responder a eso.".
+**Ajustes**: clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
+
+## Capturas
+
+> Agrega tus capturas en `docs/screenshots/` con estos nombres (aún no están incluidas).
+
+| Mañana | Chat | Mails | Semana |
+|---|---|---|---|
+| ![Mañana](docs/screenshots/manana.png) | ![Chat](docs/screenshots/chat.png) | ![Mails](docs/screenshots/mails.png) | ![Semana](docs/screenshots/semana.png) |
+
+## Arquitectura
+
+MVVM con repositorios, un contenedor de dependencias manual (`AppContainer`) y paquetes por función:
+
+```
+com.arturojorge.jarvis
+├── calendar/   CalendarRepository (Calendar API), modelo de evento y JSON
+├── mail/       GmailRepository, MailSummarizer (Claude), pantalla Mails
+├── chat/       ChatEngine (bucle de tool use), ChatTools, Proposal, pantalla Chat
+├── claude/     ClaudeFactory (cliente del SDK) y manejo de errores
+├── google/     GoogleAuth (autorización) y GoogleHttp (OkHttp con token)
+├── tomorrow/   Cálculo de la alarma (puro, testeable) y pantalla Mañana
+├── week/       WeekLoad (horas ocupadas por día) y pantalla Semana
+├── notify/     Alarmas exactas, receivers, workers y notificaciones
+├── settings/   Ajustes, DataStore, clave cifrada y reglas de urgencia
+└── ui/         Navegación (barra inferior con 4 pestañas)
+```
+
+**Por qué no hay servidor.** Cada persona usa sus propias credenciales (cliente OAuth de su proyecto de Google Cloud y su propia clave de Claude), así que no hay cuentas, costos compartidos ni nada que desplegar o mantener. El precio es que los avisos son de mejor esfuerzo (ver limitaciones).
+
+**Stack**: Kotlin, Jetpack Compose (Material 3), Navigation Compose, DataStore, WorkManager, AlarmManager, OkHttp + kotlinx.serialization para Calendar y Gmail, y el SDK oficial `anthropic-java` para Claude.
+
+## Cómo se usa Claude
+
+- **Modelo**: `claude-haiku-5-5` con esfuerzo medio por defecto; se cambia en Ajustes. Sin *fallbacks* del lado del servidor: el SDK de Java solo los expone en la API beta, así que un rechazo (`stop_reason: refusal`) se muestra como mensaje.
+- **Chat con tool use**: Claude dispone de `list_events` (lee el calendario), `propose_event` (**no crea nada**, devuelve una propuesta que la UI muestra como tarjeta) y `save_mail_preference` (guarda una regla de urgencia, con aviso "Guardé: …" y Deshacer). El system prompt incluye fecha, hora y zona horaria del teléfono para resolver "el jueves". La conversación vive solo en memoria.
+- **Reuso del resumen**: la pestaña Mails reutiliza el último resumen durante 30 minutos (cada resumen se paga). Vive solo en memoria: se pierde si el sistema cierra el proceso.
+- **Mails con structured outputs**: una sola llamada que recibe remitente, asunto, fecha y fragmento de cada mail, más tus reglas de urgencia, y devuelve un resumen general y una lista `{id, resumen, urgente, motivo}`.
+- **Qué no usa Claude**: la alarma sugerida, los avisos y los gráficos son cálculo determinista en Kotlin, sin costo.
+- **Costos**: la API se factura aparte de una suscripción a claude.ai; cada llamada la paga quien use la app. Solo se llama a Claude en el chat y al generar el resumen de mails.
+
+## Decisiones técnicas
+
+- **Esquema JSON escrito a mano para el resumen de mails.** La generación de esquemas por reflexión del SDK (victools) falla en Android ART (`Method.getAnnotatedReturnType`), así que el esquema se define a mano y la respuesta se parsea con kotlinx.serialization.
+- **Alarmas exactas en vez de solo WorkManager.** Los retrasos de WorkManager quedaban diferidos en Samsung hasta reabrir la app. Los avisos usan `AlarmManager.setExactAndAllowWhileIdle` con `USE_EXACT_ALARM`; un `BroadcastReceiver` encola trabajo expedito, y las alarmas se reprograman al reiniciar el teléfono o cambiar la hora.
+- **Clave de Claude cifrada** con Android Keystore (AES-GCM); nunca va en el repositorio ni en texto plano.
+- **Gráfico de semana con barras en Compose**, sin librería de gráficos.
+- **Confirmación obligatoria**: la app nunca crea ni cambia eventos sin que toques Confirmar.
+
+## Limitaciones conocidas
+
+- **Permisos de Google vencen ~cada 7 días.** El proyecto de Google Cloud queda en modo *Testing* (así se evita la verificación de Google, que para Gmail exige una auditoría paga), y en ese modo los permisos concedidos expiran. Hay que volver a conectar Google desde Ajustes.
+- **Los avisos son de mejor esfuerzo.** Samsung ("aplicaciones en suspensión profunda") y otros fabricantes pueden bloquear alarmas; la pantalla Mañana es la fuente de verdad.
+- **Gmail**: los metadatos de los mails se piden de forma secuencial (hasta 50).
+- **Costo de la API de Claude**: se factura aparte de claude.ai.
+- Eventos sueltos solamente; no hay eventos repetidos, ni editar o borrar eventos existentes desde el chat.
+
+## Hoja de ruta (v2 y después)
+
+- Eventos repetidos.
+- **Google Tasks**: crear tareas con fecha de entrega y marcarlas como completadas.
+- Aviso de la mañana con mails urgentes: el resumen se genera y guarda una vez al día y la pestaña Mails lo reutiliza (una llamada a la API por día, salvo que toques Actualizar).
+- Tiempo de traslado según la ubicación del evento.
+
+## Guía de credenciales
+
+Necesitas tus propias credenciales de Google y de Anthropic. Nada de esto va en el repositorio.
+
+### Google (Calendar y Gmail)
+
+1. **Crea un proyecto** en [Google Cloud Console](https://console.cloud.google.com/).
+2. **Habilita las APIs**: en *APIs y servicios > Biblioteca*, activa **Google Calendar API** y **Gmail API**.
+3. **Pantalla de consentimiento**: en *APIs y servicios > Pantalla de consentimiento de OAuth*, elige tipo externo, déjala en estado **Testing** y agrega tu cuenta de Google como **usuario de prueba**. Los permisos que usa la app son `calendar.events` y `gmail.readonly`.
+4. **Crea un cliente OAuth de tipo Android** (*Credenciales > Crear credenciales > ID de cliente de OAuth*):
+   - Nombre del paquete: `com.arturojorge.jarvis`
+   - Huella SHA-1 de tu clave de depuración. Obténla con:
+     ```
+     ./gradlew signingReport
+     ```
+     y copia el `SHA1` de la variante `debug`. Alternativa con keytool:
+     ```
+     keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
+     ```
+5. Instala la app (`./gradlew installDebug`) y toca **Conectar Google** en Ajustes.
+
+### Claude (Anthropic)
+
+1. Crea una clave de API en [console.anthropic.com](https://console.anthropic.com/) y **carga crédito** (la API se factura aparte de claude.ai).
+2. Abre Jarvis, ve a **Ajustes**, pega la clave en el campo de la clave de Claude y guarda. Se almacena cifrada en el teléfono.
+
+## Desarrollo
+
+```
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Diseño: [`docs/superpowers/specs/2026-11-29-jarvis-android-design.md`](docs/superpowers/specs/2026-11-29-jarvis-android-design.md).

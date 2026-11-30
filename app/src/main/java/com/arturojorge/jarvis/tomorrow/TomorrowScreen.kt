@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -20,9 +21,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import android.Manifest
 import android.os.Build
+import android.content.ActivityNotFoundException
+import android.widget.Toast
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+private val dayHeader = DateTimeFormatter.ofPattern("EEE d/M", Locale("es"))
 
 @Composable
 fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit) {
@@ -51,12 +56,16 @@ fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit) {
                 }
             }
             is TomorrowUiState.Ready -> {
+                Text("Mañana · ${s.window.day.format(dayHeader).replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.titleMedium)
                 when (val g = s.suggestion) {
                     AlarmSuggestion.NothingEarly -> Text("Mañana no tienes nada temprano")
                     is AlarmSuggestion.Suggested -> {
                         val t = g.alarmAt.toLocalTime()
                         Text("Primer evento: ${g.first.title} (${g.first.start?.format(hhmm).orEmpty()})")
-                        Button(onClick = { context.startActivity(setAlarmIntent(t, g.first.title)) }) {
+                        Button(onClick = {
+                            try { context.startActivity(setAlarmIntent(t, g.first.title)) }
+                            catch (_: ActivityNotFoundException) { Toast.makeText(context, "No hay una app de reloj para poner la alarma.", Toast.LENGTH_SHORT).show() }
+                        }) {
                             Text("Poner alarma a las ${t.format(hhmm)}")
                         }
                     }

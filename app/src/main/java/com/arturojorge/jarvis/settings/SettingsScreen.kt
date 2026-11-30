@@ -71,6 +71,7 @@ fun SettingsScreen(vm: SettingsViewModel) {
         OutlinedTextField(
             key, { key = it }, Modifier.fillMaxWidth(), label = { Text("Clave de Claude") },
             visualTransformation = PasswordVisualTransformation(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
             supportingText = { Text(keyStatus) },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

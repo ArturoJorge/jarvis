@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.arturojorge.jarvis.JarvisApp
+import com.arturojorge.jarvis.settings.Settings
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.first
 
@@ -11,7 +12,7 @@ import kotlinx.coroutines.flow.first
 class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = (applicationContext as JarvisApp).container
-        val window = todayWindow(ZonedDateTime.now(), c.settingsStore.settings.first().dayStart)
+        val window = todayWindow(ZonedDateTime.now(), runCatching { c.settingsStore.settings.first() }.getOrDefault(Settings()).dayStart)
         postMorning(applicationContext, morningMessage(c.calendarRepository.eventsResult(window)))
         return Result.success()
     }

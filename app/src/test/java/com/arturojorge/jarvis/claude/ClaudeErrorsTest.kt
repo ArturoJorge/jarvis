@@ -16,6 +16,28 @@ class ClaudeErrorsTest {
         )
     }
 
+    @Test fun google_auth_failure_points_to_settings() {
+        assertEquals(
+            "No se pudo autorizar con Google. Revisa la configuración en Ajustes (Conectar Google).",
+            userMessageFor(com.arturojorge.jarvis.google.GoogleAuthFailedException(null)),
+        )
+    }
+
+    @Test fun incomplete_summary_has_specific_message() {
+        assertEquals("El resumen quedó incompleto. Toca Actualizar para reintentar.", userMessageFor(MailSummaryIncompleteException()))
+    }
+
+    @Test fun unknown_error_uses_fallback() {
+        assertEquals("Algo salió mal hablando con Claude.", userMessageFor(IllegalStateException()))
+        assertEquals("neutral", userMessageFor(IllegalStateException(), "neutral"))
+    }
+
+    @Test fun rethrowFatal_rethrows_cancellation_and_vm_errors_only() {
+        org.junit.Assert.assertThrows(kotlinx.coroutines.CancellationException::class.java) { kotlinx.coroutines.CancellationException("x").rethrowFatal() }
+        org.junit.Assert.assertThrows(OutOfMemoryError::class.java) { OutOfMemoryError().rethrowFatal() }
+        LinkageError().rethrowFatal()
+    }
+
     @Test fun missing_key_points_to_settings() {
         assertEquals("Falta tu clave de Claude. Agrégala en Ajustes.", userMessageFor(MissingApiKeyException()))
     }

@@ -1,6 +1,8 @@
 package com.arturojorge.jarvis.mail
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -74,7 +76,8 @@ private fun MailRow(mail: MailItem, v: MailVerdict?) {
     val urgent = v?.urgente == true
     Column(
         Modifier.fillMaxWidth().clickable {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com/mail/u/0/#inbox/${mail.threadId}")))
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com/mail/u/0/#inbox/${mail.threadId}"))) }
+            catch (_: ActivityNotFoundException) { Toast.makeText(context, "No hay una app para abrir el mail.", Toast.LENGTH_SHORT).show() }
         },
     ) {
         Text(

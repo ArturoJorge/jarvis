@@ -7,6 +7,7 @@ import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
 import com.arturojorge.jarvis.claude.ClaudeRefusalException
+import com.arturojorge.jarvis.claude.MailSummaryIncompleteException
 import com.arturojorge.jarvis.claude.MissingApiKeyException
 import com.arturojorge.jarvis.settings.SettingsStore
 import java.time.format.DateTimeFormatter
@@ -68,7 +69,7 @@ private val mailSummarySchema = objectSchema(
 fun buildMailParams(model: String, mails: List<MailItem>, rules: List<String>): MessageCreateParams =
     MessageCreateParams.builder()
         .model(model)
-        .maxTokens(8192L)
+        .maxTokens(16000L)
         .outputConfig(
             OutputConfig.builder()
                 .effort(OutputConfig.Effort.MEDIUM)
@@ -92,7 +93,7 @@ class MailSummarizer(
             val response = client.messages().create(buildMailParams(settings.settings.first().model, mails, rules))
             when (response.stopReason().orElse(null)) {
                 StopReason.REFUSAL -> throw ClaudeRefusalException()
-                StopReason.MAX_TOKENS -> throw IllegalStateException("max_tokens")
+                StopReason.MAX_TOKENS -> throw MailSummaryIncompleteException()
                 else -> {}
             }
             // JSON inválido lanza SerializationException → mensaje genérico vía userMessageFor.

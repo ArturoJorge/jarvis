@@ -12,13 +12,16 @@ class UrgencyRulesStore(private val dataStore: DataStore<Preferences>) {
 
     val rules: Flow<List<String>> = dataStore.data.map { decode(it[key]) }
 
-    suspend fun add(rule: String) {
+    /** Devuelve la regla normalizada que se guardó, o null si estaba vacía o ya existía. */
+    suspend fun add(rule: String): String? {
         val r = rule.trim().replace(Regex("""\s*\R\s*"""), " ")
-        if (r.isEmpty()) return
+        if (r.isEmpty()) return null
+        var added: String? = null
         dataStore.edit { p ->
             val cur = decode(p[key])
-            if (cur.none { it.equals(r, ignoreCase = true) }) p[key] = encode(cur + r)
+            if (cur.none { it.equals(r, ignoreCase = true) }) { p[key] = encode(cur + r); added = r }
         }
+        return added
     }
 
     suspend fun remove(rule: String) {

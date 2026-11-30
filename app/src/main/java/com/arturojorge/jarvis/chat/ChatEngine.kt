@@ -10,11 +10,12 @@ import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.ToolResultBlockParam
 import com.arturojorge.jarvis.claude.MissingApiKeyException
+import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.settings.SettingsStore
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.CancellationException
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -37,7 +38,7 @@ open class ChatEngine(
     private val clock: () -> ZonedDateTime,
 ) {
     open suspend fun send(history: List<MessageParam>, userText: String): ChatTurn {
-        val client = clientFactory() ?: throw MissingApiKeyException()
+        val client = withContext(Dispatchers.IO) { clientFactory() } ?: throw MissingApiKeyException()
         val items = mutableListOf<ChatItem>()
         try {
             val now = clock()
@@ -46,7 +47,7 @@ open class ChatEngine(
             repeat(MAX_ROUNDS) {
                 val params = MessageCreateParams.builder()
                     .model(model)
-                    .maxTokens(4096L)
+                    .maxTokens(16000L)
                     .system(systemPrompt(now))
                     .messages(messages)
                     .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM).build())
@@ -89,9 +90,8 @@ open class ChatEngine(
             }
             items += ChatItem.ErrorNote(GENERIC_ERROR) // se agotaron las vueltas
             return ChatTurn(messages, items)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            e.rethrowFatal()
             // Se conservan los ítems ya mostrados (p. ej. una regla ya guardada); el historial vuelve al de antes por si quedó un tool_use sin resultado.
             return ChatTurn(history, items + ChatItem.ErrorNote(userMessageFor(e)))
         } finally {
@@ -101,13 +101,14 @@ open class ChatEngine(
     }
 
     private fun systemPrompt(now: ZonedDateTime) =
-        "Eres Jarvis, asistente de agenda de un solo usuario. Ahora es ${now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)} (${now.zone}). " +
+        "Eres Jarvis, asistente de agenda de un solo usuario. Hoy es ${now.format(HUMAN_DATE)}; ahora es ${now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)} (${now.zone}). " +
             "Para crear eventos usa siempre propose_event; nunca digas que un evento quedó creado: el usuario lo confirma en la tarjeta. " +
             "Solo puedes crear eventos sueltos, con hora o de día completo; si te piden eventos repetidos o tareas, explica que eso llegará en una versión futura. " +
             "Si el usuario te pide que ciertos mails se consideren (o no) urgentes, usa save_mail_preference. Responde en español, breve."
 
     private companion object {
         const val MAX_ROUNDS = 6
+        val HUMAN_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", Locale("es"))
         const val GENERIC_ERROR = "Algo salió mal hablando con Claude."
     }
 }

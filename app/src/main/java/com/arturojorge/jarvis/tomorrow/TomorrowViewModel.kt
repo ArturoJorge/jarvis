@@ -5,11 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.calendar.CalendarRepository
+import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.google.AuthRequiredException
 import com.arturojorge.jarvis.settings.SettingsStore
 import java.time.Duration
 import java.time.ZonedDateTime
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,9 +50,8 @@ class TomorrowViewModel(
                 TomorrowUiState.Ready(w, suggestAlarm(events, w, Duration.ofMinutes(s.prepMinutes.toLong())), events)
             } catch (e: AuthRequiredException) {
                 TomorrowUiState.NeedsGoogle(e.consent)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                e.rethrowFatal()
                 TomorrowUiState.Error("No se pudo leer el calendario. Revisa tu conexión.")
             }
         }

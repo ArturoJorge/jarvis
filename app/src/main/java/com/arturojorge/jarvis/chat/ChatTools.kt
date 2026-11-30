@@ -8,6 +8,7 @@ import com.arturojorge.jarvis.settings.UrgencyRulesStore
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -56,8 +57,9 @@ class ChatTools(
             if (rule.isEmpty()) {
                 ToolOutcome("regla no puede estar vacía", true, null)
             } else {
-                rules.add(rule)
-                ToolOutcome("Regla guardada.", false, ChatItem.RuleSaved(rule))
+                val added = rules.add(rule)
+                if (added == null) ToolOutcome("Esa regla ya existía.", false, null)
+                else ToolOutcome("Regla guardada.", false, ChatItem.RuleSaved(added))
             }
         }
         else -> ToolOutcome("Herramienta desconocida: $name", true, null)
@@ -71,7 +73,7 @@ class ChatTools(
             val events = calendar.listEvents(from.atStartOfDay(zone), to.plusDays(1).atStartOfDay(zone))
             val text = events.joinToString("\n") { e ->
                 val time = if (e.allDay) "todo el día" else "${e.start?.format(HHMM)}-${e.end?.format(HHMM).orEmpty()}"
-                "${e.date} $time ${e.title}"
+                "${e.date} (${e.date.format(DAY)}) $time ${e.title}"
             }
             ToolOutcome(text.ifEmpty { "Sin eventos." }, false, null)
         } catch (e: AuthRequiredException) {
@@ -86,6 +88,7 @@ class ChatTools(
     private companion object {
         const val RECONNECT = "Reconecta Google en Ajustes."
         val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+        val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale("es"))
 
         fun str(description: String) = mapOf("type" to "string", "description" to description)
 

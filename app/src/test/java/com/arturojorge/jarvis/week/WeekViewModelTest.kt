@@ -62,6 +62,25 @@ class WeekViewModelTest {
         assertEquals(LocalDate.of(2026, 12, 3), v.selectedDay.value)
     }
 
+    @Test fun refresh_resets_selection_outside_loaded_week() {
+        val v = vm { emptyList() }
+        v.select(LocalDate.of(2026, 12, 9))
+        v.refresh()
+        assertEquals(LocalDate.of(2026, 12, 3), v.selectedDay.value)
+    }
+
+    @Test fun refresh_keeps_selection_inside_loaded_week() {
+        val v = vm { emptyList() }
+        v.select(LocalDate.of(2026, 12, 1))
+        v.refresh()
+        assertEquals(LocalDate.of(2026, 12, 1), v.selectedDay.value)
+    }
+
+    @Test fun linkage_error_maps_to_neutral_error() {
+        val s = vm { throw LinkageError() }.state.value as WeekUiState.Error
+        assertEquals("Algo salió mal. Intenta de nuevo.", s.message)
+    }
+
     @Test fun select_changes_day() {
         val v = vm { emptyList() }
         v.select(LocalDate.of(2026, 12, 1))

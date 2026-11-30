@@ -68,7 +68,7 @@ private fun show(context: Context, channel: String, id: Int, title: String, text
     if (!granted) return
     // "tomorrow" es la ruta de inicio, así que basta con abrir MainActivity.
     val open = PendingIntent.getActivity(
-        context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val b = NotificationCompat.Builder(context, channel)
         .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)

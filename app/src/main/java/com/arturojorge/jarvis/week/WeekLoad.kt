@@ -26,3 +26,14 @@ fun hoursPerDay(events: List<CalendarEvent>, weekStart: LocalDate, zone: ZoneId)
         day to total.toMinutes() / 60.0
     }
 }
+
+fun eventsPerDay(events: List<CalendarEvent>, weekStart: LocalDate, zone: ZoneId): Map<LocalDate, List<CalendarEvent>> =
+    (0L until 7L).associate { i ->
+        val day = weekStart.plusDays(i)
+        val from = day.atStartOfDay(zone)
+        val to = day.plusDays(1).atStartOfDay(zone)
+        day to events.filter {
+            if (it.allDay) it.date == day
+            else it.start != null && it.end != null && it.start < to && it.end > from
+        }.sortedWith(compareBy({ !it.allDay }, { it.start }))
+    }

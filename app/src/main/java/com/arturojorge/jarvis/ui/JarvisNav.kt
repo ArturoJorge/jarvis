@@ -1,7 +1,5 @@
 package com.arturojorge.jarvis.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -18,7 +16,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,6 +34,8 @@ import com.arturojorge.jarvis.settings.SettingsScreen
 import com.arturojorge.jarvis.settings.SettingsViewModel
 import com.arturojorge.jarvis.tomorrow.TomorrowScreen
 import com.arturojorge.jarvis.tomorrow.TomorrowViewModel
+import com.arturojorge.jarvis.week.WeekScreen
+import com.arturojorge.jarvis.week.WeekViewModel
 import java.time.ZonedDateTime
 
 private val tabs = listOf("tomorrow" to "Mañana", "chat" to "Chat", "mails" to "Mails", "week" to "Semana")
@@ -95,9 +94,11 @@ fun JarvisNav() {
                 })
                 MailsScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }
-            // Placeholder hasta la Task 10.
-            tabs.drop(3).forEach { (r, n) ->
-                composable(r) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("$n: próximamente") } }
+            composable("week") {
+                val vm: WeekViewModel = viewModel(factory = viewModelFactory {
+                    initializer { WeekViewModel(c.calendarRepository) { ZonedDateTime.now() } }
+                })
+                WeekScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }
         }
     }

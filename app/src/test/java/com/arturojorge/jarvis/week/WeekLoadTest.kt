@@ -36,4 +36,22 @@ class WeekLoadTest {
         assertEquals(1.0, r[LocalDate.of(2026, 12, 1)]!!, 0.0)
         assertEquals(1.0, r[LocalDate.of(2026, 12, 2)]!!, 0.0)
     }
+
+    @Test fun events_grouped_by_day_all_day_first() {
+        val d = LocalDate.of(2026, 12, 1)
+        val allDay = CalendarEvent("a", "Todo", true, d, null, null)
+        val late = timed(z(1, 15), z(1, 16))
+        val early = timed(z(1, 9), z(1, 10))
+        val r = eventsPerDay(listOf(late, early, allDay), monday, zone)
+        assertEquals(7, r.size)
+        assertEquals(listOf(allDay, early, late), r[d])
+    }
+
+    @Test fun event_crossing_midnight_listed_both_days() {
+        val e = timed(z(1, 23), z(2, 1))
+        val r = eventsPerDay(listOf(e), monday, zone)
+        assertEquals(listOf(e), r[LocalDate.of(2026, 12, 1)])
+        assertEquals(listOf(e), r[LocalDate.of(2026, 12, 2)])
+        assertEquals(emptyList<CalendarEvent>(), r[LocalDate.of(2026, 12, 3)])
+    }
 }

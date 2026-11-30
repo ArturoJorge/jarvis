@@ -1,0 +1,138 @@
+# Jarvis — asistente personal Android con Claude
+
+Fecha: 2026-11-29 · Estado: borrador para aprobación
+
+## Intención y por qué
+
+App Android personal que conecta Google Calendar, Gmail y Claude para:
+
+- anotar cosas en el calendario hablando en un chat, porque al usuario a veces se le olvida anotarlas;
+- preguntar "¿tengo algo el sábado?" y que responda mirando el calendario;
+- resumir los mails y marcar los urgentes;
+- avisar a las 20 hs qué es lo primero que hay mañana, para saber a qué hora despertarse;
+- mostrar gráficos de qué tan ocupada está la semana.
+
+Es también un **proyecto de portafolio** y una forma de **aprender Kotlin**. El código, la arquitectura y el README importan tanto como que funcione.
+
+## Usuarios
+
+- Un solo usuario real: el autor, en su propio teléfono Android.
+- Quien quiera probarla usa **sus propias credenciales**: un cliente OAuth en su propio proyecto de Google Cloud y su propia clave de la API de Claude. No hay cuentas, servidor ni costos compartidos.
+
+## Objetivos
+
+1. **Chat → calendario**: frases en lenguaje natural ("el jueves a las 5 dentista", "el viernes es feriado") se convierten en un evento de Google Calendar. En v1 se crean **solo eventos sueltos, con hora o de día completo**, uno por propuesta. Si el usuario pide algo repetido, Claude le responde que eso llega en v2 y no lo crea. **Antes de crearlo se muestra una tarjeta de confirmación** (fecha, hora de inicio y fin, título) con los botones Confirmar y Editar.
+2. **Chat → consultas**: preguntas sobre la agenda ("¿qué tengo el sábado?", "¿estoy libre el martes a la tarde?") se responden leyendo el calendario.
+3. **Pantalla "Mañana"**: primer evento de mañana, hora de alarma sugerida, el resto de los eventos del día y un botón "Poner alarma a las HH:MM" que abre la app de reloj de Android con la hora cargada (`AlarmClock.ACTION_SET_ALARM`).
+4. **Aviso diario a las 20:00** (hora configurable): una notificación local con el primer evento de mañana y la alarma sugerida. Al tocarla se abre la pantalla "Mañana".
+5. **Pantalla "Mails"**: resumen de los mails recientes hecho por Claude, con los urgentes marcados y una línea de por qué lo son. La urgencia la decide **el criterio de Claude más las preferencias que el usuario va enseñando** (ver abajo). *(Decisión del diseño)* Al tocar un mail se abre en la app de Gmail.
+5b. **Preferencias de urgencia que aprenden con el uso**: si el usuario dice en el chat algo como "los mails de la facultad siempre son urgentes" o "los del banco no me importan", la app lo guarda como una regla en texto y la incluye en cada resumen siguiente. *(Decisión del diseño)* Se guarda al momento con un mensaje "Guardé: …" y un botón Deshacer. Todas las reglas se pueden ver y borrar en Ajustes.
+6. **Pantalla "Semana"**: gráfico de horas ocupadas por día de la semana actual, calculado con los datos del calendario.
+7. **Ajustes**: clave de Claude, conexión con Google, tiempo de preparación (por defecto 60 min), hora del aviso (por defecto 20:00).
+8. **README de portafolio**: qué hace, capturas o video, arquitectura, y una guía paso a paso para crear las credenciales propias de Google Cloud y Anthropic.
+
+### Cálculo de la alarma (lo comparten la pantalla "Mañana" y el aviso)
+
+`alarma = inicio del primer evento de mañana con hora − tiempo de preparación`
+
+- Se ignoran los eventos de día completo.
+- Si mañana no hay eventos con hora, se muestra "Mañana no tienes nada temprano" y no se sugiere alarma.
+- Es un cálculo determinista en Kotlin, **sin Claude**: no tiene costo y es fácil de testear.
+- *(Decisión del diseño)* **Qué es "mañana"**: el "día de mañana" empieza a las 04:00. Si se abre la app entre las 00:00 y las 03:59, "Mañana" muestra el día que está empezando y no el siguiente. Para la alarma solo cuentan los eventos que empiezan desde las 04:00; uno a las 00:30 se considera parte de "esta noche" y no genera alarma.
+
+## No objetivos (v1)
+
+- iOS o multiplataforma.
+- Backend o servidor de cualquier tipo.
+- Varios usuarios, cuentas propias de la app o publicación en Play Store.
+- Enviar, responder o borrar mails (Gmail es solo lectura).
+- **Planeado para v2**: eventos repetidos, y **Google Tasks** (crear tareas con fecha de entrega para trabajos y marcarlas como completadas). El diseño de v1 no debe impedirlo: la herramienta de propuesta y la tarjeta de confirmación tienen que poder recibir más tipos después.
+- Estimar el tiempo de traslado según la ubicación del evento (posible v2).
+- Entrada por voz (posible v2).
+- Editar o borrar eventos existentes desde el chat (posible v2).
+
+## Anti-objetivos (fallaría aunque "funcione")
+
+- Crear o cambiar eventos sin confirmación explícita del usuario.
+- Claves o tokens en el repositorio o guardados en texto plano en el teléfono.
+- Enviar el contenido de los mails a cualquier destino que no sea la API de Claude.
+- Que el aviso nocturno deje de funcionar sin avisar. Si falla la autenticación, debe llegar una notificación del tipo "Reconecta Google" en vez de silencio.
+- Código de "demo" desordenado. Es portafolio, así que la estructura tiene que ser legible.
+
+## Restricciones
+
+- **Plataforma**: Android, Kotlin, Jetpack Compose. Sin servidor: todo corre en el teléfono.
+- **Google OAuth**: el proyecto de Google Cloud queda en modo "Testing" con el usuario agregado como usuario de prueba. Así se evita la verificación de Google, que para Gmail exige una auditoría de seguridad paga. Permisos: `calendar.events` (leer y escribir eventos) y `gmail.readonly`.
+  - **Riesgo conocido**: en modo Testing, Google vence los permisos concedidos a los ~7 días. Es probable que el usuario tenga que volver a autorizar más o menos cada semana. La app tiene que detectarlo y pedirlo con claridad, también desde el aviso de las 20 hs (ver anti-objetivos). El builder debe confirmar cómo se comporta esto con la API de autorización de Android.
+- **Claude**: SDK oficial de Anthropic para Java (`com.anthropic`), usado desde Kotlin. La clave se guarda cifrada con Android Keystore.
+- **Aviso en segundo plano**: el usuario aceptó que, si el aviso llega tarde o no llega, lo revisa entrando a la app. Basta con un mejor esfuerzo; no hace falta precisión al minuto.
+- **Costo**: cada llamada a Claude la paga el propio usuario. Solo se llama a Claude en el chat y al generar el resumen de mails, nunca para calcular la alarma ni los gráficos.
+
+## Enfoques considerados
+
+| Enfoque | A favor | En contra | Decisión |
+|---|---|---|---|
+| **Kotlin + Jetpack Compose (nativo)** | Kotlin se parece a C#; es el estándar actual de Android; acceso completo a WorkManager/AlarmManager y a los intents del reloj; existe SDK oficial de Claude para Java | Solo Android | **Elegido por el usuario** |
+| Flutter (Dart) | Una sola base de código para Android e iOS; buenas librerías de gráficos | Segundo plano e intents dependen de plugins de terceros; no hay SDK oficial de Claude | Descartado: iOS no es prioridad y lo diferencial (aviso y alarma) es más fiable en nativo |
+| .NET MAUI (C#) | Lenguaje ya conocido | Aprende poco nuevo; ecosistema Android más chico; segundo plano incómodo | Descartado |
+| App + backend propio (para los avisos) | Push fiable | Hay que desplegar y mantener un servidor | **Descartado por el usuario**: todo en el teléfono |
+| Usar solo la app de Claude con conectores | No hay que programar nada | No sirve como portafolio; avisos y gráficos no garantizados | Descartado: el objetivo incluye construir la app |
+
+## Decisiones tomadas
+
+**Por el usuario:**
+- Kotlin + Jetpack Compose, solo Android.
+- Sin servidor. El aviso nocturno es de mejor esfuerzo y la pantalla "Mañana" es la fuente de verdad.
+- Uso personal; los demás usan sus propias credenciales de Google y Claude.
+- Aviso a las 20 hs con lo primero de mañana, y pantalla "Mañana".
+
+**Propuestas del diseño (el usuario puede corregirlas):**
+- Tarjeta de confirmación antes de crear cualquier evento. **Editar** abre un formulario en la misma tarjeta (título, fecha, inicio, fin) y no vuelve a llamar a Claude, así que no tiene costo extra.
+- Si en la propuesta no se dice cuándo termina el evento, dura 1 hora.
+- Hora de alarma sugerida = primer evento − tiempo de preparación configurable, con un botón que abre el reloj de Android.
+- Navegación inferior con 4 pestañas: **Mañana · Chat · Mails · Semana**, y Ajustes accesible desde la barra superior.
+
+```
+┌─────────────────────┐   ┌─────────────────────┐
+│  Mañana · Mié 3/12  │   │  Chat               │
+│  ⏰ Alarma: 07:45   │   │ > el jueves a las 5 │
+│  Primero: Clase 9:00│   │   dentista          │
+│  [Poner alarma]     │   │ Jue 4/12 17:00-18:00│
+│  Después:           │   │ "Dentista"          │
+│  · 14:00 Reunión    │   │ [Confirmar] [Editar]│
+├─────────────────────┤   ├─────────────────────┤
+│ Mañana│Chat│Mails│📊│   │ Mañana│Chat│Mails│📊│
+└─────────────────────┘   └─────────────────────┘
+```
+
+### Cómo usa Claude cada función
+
+- **Chat**: llamadas al Messages API con *tool use*. Herramientas definidas por la app:
+  - `list_events(desde, hasta)`: lee el calendario.
+  - `save_mail_preference(regla)`: guarda una regla de urgencia (ver 5b).
+  - `propose_event(titulo, todo_el_dia, inicio, fin?, descripcion?)`: si `todo_el_dia` es verdadero, solo cuenta la fecha. **No crea el evento**. Devuelve una propuesta que la UI muestra como tarjeta, y solo al tocar Confirmar la app llama a la API de Calendar.
+
+  El system prompt incluye la fecha y hora actual y la zona horaria del teléfono, para resolver "el jueves" o "mañana". La conversación vive solo en memoria durante la sesión.
+- **Mails**: una sola llamada con *structured outputs*. Recibe remitente, asunto, fecha y fragmento de los mails de la bandeja de entrada de las últimas 24 h, más las reglas de urgencia guardadas, y devuelve un resumen general más una lista de `{id, resumen corto, urgente: bool, motivo}`.
+- **Modelo**: `claude-opus-5-5` por defecto, con `fallbacks: "default"` para el caso de rechazo (hay que confirmar al planificar cómo se expone esto en el SDK de Java). En Ajustes se puede cambiar de modelo, por ejemplo a uno más barato como `claude-haiku-5-5` para ahorrar.
+
+## Reglas de desarrollo (decididas por el usuario)
+
+Están también en `CLAUDE.md`, en la raíz del repo.
+
+- Repositorio: https://github.com/ArturoJorge/jarvis.git
+- El repo incluye desde el primer commit un `.gitignore` de Android/Gradle (que excluya claves y credenciales) y un `README.md`.
+- Ningún cambio se commitea ni se pushea sin la aprobación explícita del usuario.
+- El único autor de los commits es el usuario: no se agrega a Claude como coautor.
+- Durante el desarrollo se usa la skill graphify para mapear y consultar el código.
+
+## Lo que queda a criterio del builder
+
+- Arquitectura interna (por ejemplo MVVM + repositorios + inyección de dependencias) y estructura de módulos o paquetes, siempre que quede limpia y explicada en el README.
+- Mecanismo exacto del aviso: WorkManager o AlarmManager, y qué permisos pedir (`POST_NOTIFICATIONS` y, si hace falta, alarmas exactas).
+- API concreta de Google para iniciar sesión y autorizar (Credential Manager / AuthorizationClient de Google Identity Services) y cliente HTTP para Calendar y Gmail.
+- Librería de gráficos para Compose.
+- Si se guarda en caché el último resumen de mails (por ejemplo con Room o DataStore) para no volver a pagar cada vez que se abre la pestaña, y cuándo se refresca.
+- `minSdk`, nombre del paquete e ícono.
+- Estrategia de tests. Como mínimo: tests unitarios del cálculo de la alarma (sin eventos, solo eventos de día completo, evento justo después de medianoche, cambio de zona horaria) y del mapeo de la propuesta de evento.
+- Qué calendarios se leen si el usuario tiene varios (por defecto, el principal).

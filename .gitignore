@@ -1,0 +1,23 @@
+# Gradle / build
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Secretos y credenciales
+*.keystore
+*.jks
+google-services.json
+client_secret*.json
+.env
+
+# Herramientas locales
+.superpowers/
+graphify-out/

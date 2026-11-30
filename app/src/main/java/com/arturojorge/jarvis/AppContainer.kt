@@ -7,6 +7,8 @@ import com.arturojorge.jarvis.chat.ChatEngine
 import com.arturojorge.jarvis.chat.ChatTools
 import com.arturojorge.jarvis.claude.ClaudeFactory
 import com.arturojorge.jarvis.google.GoogleAuth
+import com.arturojorge.jarvis.mail.GmailRepository
+import com.arturojorge.jarvis.mail.MailSummarizer
 import com.arturojorge.jarvis.settings.ApiKeyStore
 import com.arturojorge.jarvis.settings.SettingsStore
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
@@ -30,6 +32,8 @@ class AppContainer(private val context: Context) {
     val httpClient by lazy { OkHttpClient() }
     val googleAuth by lazy { GoogleAuth(context) }
     val calendarRepository by lazy { GoogleCalendarRepository(googleAuth, httpClient) }
+    val gmailRepository by lazy { GmailRepository(googleAuth, httpClient) }
+    val mailSummarizer by lazy { MailSummarizer({ ClaudeFactory.create(apiKeyStore) }, settingsStore) }
     val chatEngine by lazy {
         ChatEngine({ ClaudeFactory.create(apiKeyStore) }, ChatTools(calendarRepository, urgencyRulesStore, ZoneId.systemDefault()), settingsStore) {
             ZonedDateTime.now()

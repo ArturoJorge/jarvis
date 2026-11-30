@@ -1,15 +1,11 @@
 package com.arturojorge.jarvis.calendar
 
 import com.arturojorge.jarvis.chat.EventProposal
-import com.arturojorge.jarvis.google.AuthRequiredException
-import com.arturojorge.jarvis.google.AuthResult
 import com.arturojorge.jarvis.google.GoogleAuth
-import java.io.IOException
+import com.arturojorge.jarvis.google.call
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -38,7 +34,7 @@ class GoogleCalendarRepository(
             .addQueryParameter("orderBy", "startTime")
             .build()
         // shortcut: ignores nextPageToken (250 events/page), fine for day/week windows; paginate if ranges grow
-        return parseEvents(execute(Request.Builder().url(url)), from.zone)
+        return parseEvents(auth.call(http, Request.Builder().url(url)), from.zone)
     }
 
     override suspend fun createEvent(p: EventProposal) {
@@ -57,21 +53,6 @@ class GoogleCalendarRepository(
         }.toString()
         val req = Request.Builder().url(EVENTS_URL).post(body.toRequestBody("application/json".toMediaType()))
         // No se lee el cuerpo: tras un 2xx el evento existe y nada debe fallar (evita duplicados al reintentar).
-        execute(req, readBody = false)
-    }
-
-    private suspend fun execute(req: Request.Builder, readBody: Boolean = true): String {
-        val token = when (val r = auth.token()) {
-            is AuthResult.Token -> r.value
-            is AuthResult.NeedsConsent -> throw AuthRequiredException(r.intent)
-            is AuthResult.Failed -> throw IOException("Google auth failed", r.cause)
-        }
-        return withContext(Dispatchers.IO) {
-            http.newCall(req.header("Authorization", "Bearer $token").build()).execute().use { resp ->
-                if (resp.code == 401) throw AuthRequiredException(null)
-                if (!resp.isSuccessful) throw IOException("Calendar HTTP ${resp.code}")
-                if (readBody) resp.body.string() else ""
-            }
-        }
+        auth.call(http, req, readBody = false)
     }
 }

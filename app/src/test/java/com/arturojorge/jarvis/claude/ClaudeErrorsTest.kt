@@ -9,6 +9,13 @@ class ClaudeErrorsTest {
         assertEquals("Sin conexión. Revisa tu internet.", userMessageFor(IOException()))
     }
 
+    @Test fun google_http_error_is_not_no_connection() {
+        assertEquals(
+            "Google respondió con un error (403). Revisa que Calendar y Gmail API estén habilitadas en tu proyecto de Google Cloud.",
+            userMessageFor(com.arturojorge.jarvis.google.GoogleHttpException(403)),
+        )
+    }
+
     @Test fun missing_key_points_to_settings() {
         assertEquals("Falta tu clave de Claude. Agrégala en Ajustes.", userMessageFor(MissingApiKeyException()))
     }

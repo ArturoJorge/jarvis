@@ -31,6 +31,8 @@ import androidx.navigation.compose.rememberNavController
 import com.arturojorge.jarvis.JarvisApp
 import com.arturojorge.jarvis.chat.ChatScreen
 import com.arturojorge.jarvis.chat.ChatViewModel
+import com.arturojorge.jarvis.mail.MailsScreen
+import com.arturojorge.jarvis.mail.MailsViewModel
 import com.arturojorge.jarvis.settings.SettingsScreen
 import com.arturojorge.jarvis.settings.SettingsViewModel
 import com.arturojorge.jarvis.tomorrow.TomorrowScreen
@@ -87,8 +89,14 @@ fun JarvisNav() {
                 })
                 ChatScreen(vm)
             }
-            // Placeholders hasta las Tasks 9 y 10.
-            tabs.drop(2).forEach { (r, n) ->
+            composable("mails") {
+                val vm: MailsViewModel = viewModel(factory = viewModelFactory {
+                    initializer { MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore) { ZonedDateTime.now() } }
+                })
+                MailsScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
+            }
+            // Placeholder hasta la Task 10.
+            tabs.drop(3).forEach { (r, n) ->
                 composable(r) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("$n: próximamente") } }
             }
         }

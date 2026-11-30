@@ -3,6 +3,9 @@ package com.arturojorge.jarvis
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import com.arturojorge.jarvis.calendar.GoogleCalendarRepository
+import com.arturojorge.jarvis.chat.ChatEngine
+import com.arturojorge.jarvis.chat.ChatTools
+import com.arturojorge.jarvis.claude.ClaudeFactory
 import com.arturojorge.jarvis.google.GoogleAuth
 import com.arturojorge.jarvis.settings.ApiKeyStore
 import com.arturojorge.jarvis.settings.SettingsStore
@@ -11,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 private val Context.settingsDataStore by preferencesDataStore("settings")
 private val Context.rulesDataStore by preferencesDataStore("urgency_rules")
@@ -25,4 +30,9 @@ class AppContainer(private val context: Context) {
     val httpClient by lazy { OkHttpClient() }
     val googleAuth by lazy { GoogleAuth(context) }
     val calendarRepository by lazy { GoogleCalendarRepository(googleAuth, httpClient) }
+    val chatEngine by lazy {
+        ChatEngine({ ClaudeFactory.create(apiKeyStore) }, ChatTools(calendarRepository, urgencyRulesStore, ZoneId.systemDefault()), settingsStore) {
+            ZonedDateTime.now()
+        }
+    }
 }

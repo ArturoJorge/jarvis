@@ -1,0 +1,137 @@
+package com.arturojorge.jarvis.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+
+private val dayFormat = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es"))
+
+@Composable
+fun ChatScreen(vm: ChatViewModel) {
+    val items by vm.items.collectAsState()
+    val busy by vm.busy.collectAsState()
+    var input by remember { mutableStateOf("") }
+    val list = rememberLazyListState()
+    LaunchedEffect(items.size) { if (items.isNotEmpty()) list.animateScrollToItem(items.lastIndex) }
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(items) { item ->
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    when (item) {
+                        is ChatItem.User -> Text(item.text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                        is ChatItem.Assistant -> Text(item.text)
+                        is ChatItem.ErrorNote -> Text(item.text, color = MaterialTheme.colorScheme.error)
+                        is ChatItem.RuleSaved -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Guardé: ${item.rule}", Modifier.weight(1f))
+                            TextButton(onClick = { vm.undoRule(item) }) { Text("Deshacer") }
+                        }
+                        is ChatItem.ProposalCard -> ProposalCardView(item, vm)
+                    }
+                }
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Escribe a Jarvis…") })
+            IconButton(onClick = { vm.send(input); input = "" }, enabled = !busy && input.isNotBlank()) {
+                Icon(Icons.Default.Send, contentDescription = "Enviar")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
+    val p = card.proposal
+    var editing by remember(card) { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (editing) {
+                EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
+                return@Column
+            }
+            Text(p.date.format(dayFormat))
+            Text(if (p.allDay) "Todo el día" else "${p.start} – ${p.end}")
+            Text(p.title, style = MaterialTheme.typography.titleMedium)
+            when (card.status) {
+                CardStatus.CONFIRMED -> Text("Agregado a tu calendario ✓")
+                CardStatus.DISCARDED -> Text("Descartado")
+                CardStatus.PENDING, CardStatus.SAVING -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val enabled = card.status == CardStatus.PENDING
+                    Button(onClick = { vm.confirm(card) }, enabled = enabled) { Text("Confirmar") }
+                    OutlinedButton(onClick = { editing = true }, enabled = enabled) { Text("Editar") }
+                    TextButton(onClick = { vm.discard(card) }, enabled = enabled) { Text("Descartar") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditForm(p: EventProposal, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
+    var title by remember { mutableStateOf(p.title) }
+    var date by remember { mutableStateOf(p.date.toString()) }
+    var start by remember { mutableStateOf(p.start?.toString().orEmpty()) }
+    var end by remember { mutableStateOf(p.end?.toString().orEmpty()) }
+    var allDay by remember { mutableStateOf(p.allDay) }
+    var error by remember { mutableStateOf<String?>(null) }
+    OutlinedTextField(title, { title = it }, label = { Text("Título") })
+    OutlinedTextField(date, { date = it }, label = { Text("Fecha (aaaa-mm-dd)") })
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Todo el día", Modifier.weight(1f))
+        Switch(allDay, { allDay = it })
+    }
+    if (!allDay) {
+        OutlinedTextField(start, { start = it }, label = { Text("Inicio (HH:mm)") })
+        OutlinedTextField(end, { end = it }, label = { Text("Fin (HH:mm)") })
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            // Mismas reglas que las propuestas de Claude; no llama a Claude.
+            val json = buildJsonObject {
+                put("titulo", JsonPrimitive(title))
+                put("todo_el_dia", JsonPrimitive(allDay))
+                put("fecha", JsonPrimitive(date))
+                put("inicio", JsonPrimitive(start))
+                put("fin", JsonPrimitive(end))
+                p.description?.let { put("descripcion", JsonPrimitive(it)) }
+            }
+            parseEventProposal(json).fold({ onSave(it); onCancel() }, { error = it.message })
+        }) { Text("Guardar") }
+        TextButton(onClick = onCancel) { Text("Cancelar") }
+    }
+}

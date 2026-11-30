@@ -19,8 +19,8 @@
 - En v1 solo eventos sueltos, con hora o de día completo. Nada de repetidos ni Google Tasks (eso es v2), pero `Proposal` es una `sealed interface` para poder sumar tipos después.
 - Duración por defecto de un evento con hora: 1 h.
 - "Mañana" empieza a la hora de inicio del día, configurable (por defecto 06:00; ver Task 2). Para la alarma se ignoran los eventos de día completo.
-- Valores por defecto (todos configurables en Ajustes): preparación 60 min, aviso 20:00, inicio del día 06:00, modelo `claude-opus-5-5`.
-- Claude: SDK oficial `anthropic-java`. No enviar `thinking` (en Opus 5.5 siempre está activo). Fijar el effort explícitamente: `LOW` en el chat y `MEDIUM` en el resumen de mails. No usar `tool_choice` forzado ni prefill. Se llama a Claude solo desde el chat y desde el resumen de mails.
+- Valores por defecto (todos configurables en Ajustes): preparación 60 min, aviso 20:00, inicio del día 06:00, modelo `claude-haiku-5-5`.
+- Claude: SDK oficial `anthropic-java`. No enviar `thinking` (Haiku 5.5 lo usa adaptativo por defecto). Fijar el effort explícitamente: `MEDIUM` en el chat y en el resumen de mails (decidido por el usuario). No usar `tool_choice` forzado ni prefill. Se llama a Claude solo desde el chat y desde el resumen de mails.
 - La clave de Claude se guarda cifrada con Android Keystore (AES-GCM). Nunca va en texto plano, en logs ni en el repo.
 - Textos de la UI en español neutro tuteando, como en el spec (por ejemplo "Reconecta Google"). Los textos fijos que da este plan se copian tal cual.
 - **Reglas del repo (CLAUDE.md):** `.gitignore` y `README.md` desde el primer commit. **Cada paso "Commit" significa: mostrar el diff y el mensaje propuesto al usuario y commitear solo con su OK explícito.** Sin `Co-Authored-By` ni otra atribución a Claude. Push solo si el usuario lo pide.
@@ -118,7 +118,7 @@
 
 **Interfaces:**
 - Produces:
-  - `data class Settings(val prepMinutes: Int = 60, val notifyAt: LocalTime = LocalTime.of(20, 0), val dayStart: LocalTime = LocalTime.of(6, 0), val model: String = "claude-opus-5-5")`
+  - `data class Settings(val prepMinutes: Int = 60, val notifyAt: LocalTime = LocalTime.of(20, 0), val dayStart: LocalTime = LocalTime.of(6, 0), val model: String = "claude-haiku-5-5")`
   - `class SettingsStore(dataStore: DataStore<Preferences>)` con `val settings: Flow<Settings>`, `suspend fun update(transform: (Settings) -> Settings)`.
   - `class UrgencyRulesStore(dataStore: DataStore<Preferences>)` con `val rules: Flow<List<String>>`, `suspend fun add(rule: String)`, `suspend fun remove(rule: String)`. Las reglas se recortan con trim, no se aceptan vacías y no se duplican sin importar mayúsculas.
   - `class ApiKeyStore(context: Context)` con `suspend fun save(key: String)`, `suspend fun load(): String?`, `suspend fun clear()`. Cifra con AES-GCM usando una clave del `AndroidKeyStore` (alias `jarvis_claude_key`) y guarda IV + texto cifrado en DataStore.
@@ -128,7 +128,7 @@
   - `add_trims_and_dedupes`: `add(" Facultad urgente ")` y después `add("facultad urgente")` dejan `rules == ["Facultad urgente"]`.
   - `blank_rule_ignored`: `add("  ")` deja la lista vacía.
   - `remove_deletes_rule`.
-  - `settings_defaults`: un store vacío da `Settings(60, 20:00, 06:00, "claude-opus-5-5")`.
+  - `settings_defaults`: un store vacío da `Settings(60, 20:00, 06:00, "claude-haiku-5-5")`.
 - [ ] **Step 2: Correr** `--tests "*UrgencyRulesTest"`. Esperado: FAIL.
 - [ ] **Step 3: Implementar** los tres stores y registrarlos en `AppContainer`. `ApiKeyStore` no tiene test unitario porque el Keystore no existe en la JVM: se verifica a mano en la Task 6.
 - [ ] **Step 4: Correr.** Esperado: PASS.
@@ -181,7 +181,7 @@
   - `fun setAlarmIntent(time: LocalTime, label: String): Intent`, con `AlarmClock.ACTION_SET_ALARM`, `EXTRA_HOUR`, `EXTRA_MINUTES`, `EXTRA_MESSAGE` y `EXTRA_SKIP_UI = false`.
   - Rutas de `JarvisNav`: `"tomorrow"`, `"chat"`, `"mails"`, `"week"`, `"settings"`. Barra inferior con Mañana · Chat · Mails · Semana, y Ajustes desde un ícono en la barra superior. `"chat"`, `"mails"` y `"week"` muestran un placeholder hasta las Tasks 8, 9 y 10.
   - Textos fijos: "Mañana no tienes nada temprano" (para `NothingEarly`) y el botón "Poner alarma a las HH:MM".
-  - Ajustes: campo de clave de Claude (enmascarado, con botones Guardar y Borrar), botón "Conectar Google", tiempo de preparación en minutos, hora del aviso, hora de inicio del día, modelo (texto libre, por defecto `claude-opus-5-5`) y la lista de reglas de urgencia con un botón para borrar cada una.
+  - Ajustes: campo de clave de Claude (enmascarado, con botones Guardar y Borrar), botón "Conectar Google", tiempo de preparación en minutos, hora del aviso, hora de inicio del día, modelo (texto libre, por defecto `claude-haiku-5-5`) y la lista de reglas de urgencia con un botón para borrar cada una.
 
 - [ ] **Step 1: Tests de `TomorrowViewModel`** con un `CalendarRepository` falso y un `clock` fijo:
   - `ready_state_contains_suggestion`: evento a las 09:00 y prep 60 dan `Ready` con `Suggested(alarmAt = 08:00)`.
@@ -290,7 +290,7 @@ Se hace dentro de la Task 7, en el mismo commit.
     - `propose_event(...)`: si es válido, devuelve `resultText = "Propuesta mostrada al usuario; esperando su confirmación."` e `item = ProposalCard(PENDING)`. Si no, `isError = true` con el mensaje de error.
     - `save_mail_preference(regla)`: llama a `rules.add`, devuelve `"Regla guardada."` e `item = RuleSaved`.
     - Si el nombre de la herramienta es desconocido, devuelve `isError = true`.
-  - `class ChatEngine(clientFactory: suspend () -> AnthropicClient?, tools: ChatTools, settings: SettingsStore, clock: () -> ZonedDateTime)` con `suspend fun send(history: List<MessageParam>, userText: String): ChatTurn`. Hace el bucle manual de tool use (máximo 6 vueltas), effort `LOW` y `maxTokens 4096`.
+  - `class ChatEngine(clientFactory: suspend () -> AnthropicClient?, tools: ChatTools, settings: SettingsStore, clock: () -> ZonedDateTime)` con `suspend fun send(history: List<MessageParam>, userText: String): ChatTurn`. Hace el bucle manual de tool use (máximo 6 vueltas), effort `MEDIUM` y `maxTokens 4096`.
   - `data class ChatTurn(val history: List<MessageParam>, val items: List<ChatItem>)`
   - System prompt: "Eres Jarvis, asistente de agenda de un solo usuario. Ahora es {now ISO} ({zone}). Para crear eventos usa siempre propose_event; nunca digas que un evento quedó creado: el usuario lo confirma en la tarjeta. Solo puedes crear eventos sueltos, con hora o de día completo; si te piden eventos repetidos o tareas, explica que eso llegará en una versión futura. Si el usuario te pide que ciertos mails se consideren (o no) urgentes, usa save_mail_preference. Responde en español, breve."
   - `fun userMessageFor(e: Throwable): String` en `ClaudeErrors.kt`:

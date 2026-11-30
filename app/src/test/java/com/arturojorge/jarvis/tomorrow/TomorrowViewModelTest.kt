@@ -34,6 +34,7 @@ class TomorrowViewModelTest {
     private fun vm(repo: () -> List<CalendarEvent>) = TomorrowViewModel(
         object : CalendarRepository {
             override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = repo()
+            override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
         },
         store,
     ) { now }

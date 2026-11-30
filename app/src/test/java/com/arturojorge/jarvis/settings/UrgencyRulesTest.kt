@@ -33,7 +33,7 @@ class UrgencyRulesTest {
 
     @Test fun settings_defaults() = runTest {
         assertEquals(
-            Settings(60, LocalTime.of(20, 0), LocalTime.of(6, 0), "claude-opus-5-5"),
+            Settings(60, LocalTime.of(20, 0), LocalTime.of(6, 0), "claude-haiku-5-5"),
             SettingsStore(ds).settings.first(),
         )
     }

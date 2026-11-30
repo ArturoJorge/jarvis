@@ -1,0 +1,113 @@
+package com.arturojorge.jarvis.chat
+
+import com.anthropic.client.AnthropicClient
+import com.anthropic.core.JsonValue
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.anthropic.models.messages.ContentBlockParam
+import com.anthropic.models.messages.MessageCreateParams
+import com.anthropic.models.messages.MessageParam
+import com.anthropic.models.messages.OutputConfig
+import com.anthropic.models.messages.StopReason
+import com.anthropic.models.messages.ToolResultBlockParam
+import com.arturojorge.jarvis.claude.MissingApiKeyException
+import com.arturojorge.jarvis.claude.userMessageFor
+import com.arturojorge.jarvis.settings.SettingsStore
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+private val jackson = ObjectMapper()
+
+/** Input de un tool_use (JsonValue del SDK) como JsonObject de kotlinx. */
+internal fun toJsonObject(v: JsonValue): JsonObject = Json.parseToJsonElement(jackson.writeValueAsString(v)).jsonObject
+
+data class ChatTurn(val history: List<MessageParam>, val items: List<ChatItem>)
+
+open class ChatEngine(
+    private val clientFactory: suspend () -> AnthropicClient?,
+    private val tools: ChatTools,
+    private val settings: SettingsStore,
+    private val clock: () -> ZonedDateTime,
+) {
+    open suspend fun send(history: List<MessageParam>, userText: String): ChatTurn {
+        val client = clientFactory() ?: throw MissingApiKeyException()
+        val items = mutableListOf<ChatItem>()
+        try {
+            val now = clock()
+            val model = settings.settings.first().model
+            val messages = (history + MessageParam.ofUser(userText)).toMutableList()
+            repeat(MAX_ROUNDS) {
+                val params = MessageCreateParams.builder()
+                    .model(model)
+                    .maxTokens(4096L)
+                    .system(systemPrompt(now))
+                    .messages(messages)
+                    .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM).build())
+                    .apply { tools.definitions.forEach { addTool(it) } }
+                    .build()
+                val response = withContext(Dispatchers.IO) { client.messages().create(params) }
+                val stop = response.stopReason().orElse(null)
+                response.content().forEach { b -> b.text().ifPresent { if (it.text().isNotBlank()) items += ChatItem.Assistant(it.text()) } }
+                val toolUses = response.content().mapNotNull { it.toolUse().orElse(null) }
+                when {
+                    stop == StopReason.TOOL_USE -> {
+                        messages += response.toParam()
+                        val results = toolUses.map { tu ->
+                            val outcome = tools.dispatch(tu.name(), toJsonObject(tu._input()))
+                            outcome.item?.let { items += it }
+                            ContentBlockParam.ofToolResult(
+                                ToolResultBlockParam.builder()
+                                    .toolUseId(tu.id())
+                                    .content(outcome.resultText)
+                                    .isError(outcome.isError)
+                                    .build(),
+                            )
+                        }
+                        messages += MessageParam.ofUserOfContentBlockParams(results)
+                    }
+                    stop == StopReason.REFUSAL -> {
+                        items += ChatItem.ErrorNote("Claude no pudo responder a eso.")
+                        return ChatTurn(messages, items)
+                    }
+                    // Un tool_use sin su tool_result (max_tokens) haría fallar el siguiente pedido: no va al historial.
+                    toolUses.isNotEmpty() -> {
+                        items += ChatItem.ErrorNote(GENERIC_ERROR)
+                        return ChatTurn(messages, items)
+                    }
+                    else -> {
+                        messages += response.toParam()
+                        return ChatTurn(messages, items)
+                    }
+                }
+            }
+            items += ChatItem.ErrorNote(GENERIC_ERROR) // se agotaron las vueltas
+            return ChatTurn(messages, items)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Se conservan los ítems ya mostrados (p. ej. una regla ya guardada); el historial vuelve al de antes por si quedó un tool_use sin resultado.
+            return ChatTurn(history, items + ChatItem.ErrorNote(userMessageFor(e)))
+        } finally {
+            // close() libera sockets: en el hilo principal Android lanza NetworkOnMainThreadException.
+            withContext(NonCancellable + Dispatchers.IO) { client.close() }
+        }
+    }
+
+    private fun systemPrompt(now: ZonedDateTime) =
+        "Eres Jarvis, asistente de agenda de un solo usuario. Ahora es ${now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)} (${now.zone}). " +
+            "Para crear eventos usa siempre propose_event; nunca digas que un evento quedó creado: el usuario lo confirma en la tarjeta. " +
+            "Solo puedes crear eventos sueltos, con hora o de día completo; si te piden eventos repetidos o tareas, explica que eso llegará en una versión futura. " +
+            "Si el usuario te pide que ciertos mails se consideren (o no) urgentes, usa save_mail_preference. Responde en español, breve."
+
+    private companion object {
+        const val MAX_ROUNDS = 6
+        const val GENERIC_ERROR = "Algo salió mal hablando con Claude."
+    }
+}

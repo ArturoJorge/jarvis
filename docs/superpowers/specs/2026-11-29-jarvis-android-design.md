@@ -115,7 +115,7 @@ Es también un **proyecto de portafolio** y una forma de **aprender Kotlin**. El
 
   El system prompt incluye la fecha y hora actual y la zona horaria del teléfono, para resolver "el jueves" o "mañana". La conversación vive solo en memoria durante la sesión.
 - **Mails**: una sola llamada con *structured outputs*. Recibe remitente, asunto, fecha y fragmento de los mails de la bandeja de entrada de las últimas 24 h, más las reglas de urgencia guardadas, y devuelve un resumen general más una lista de `{id, resumen corto, urgente: bool, motivo}`.
-- **Modelo**: `claude-opus-5-5` por defecto, con `fallbacks: "default"` para el caso de rechazo (hay que confirmar al planificar cómo se expone esto en el SDK de Java). En Ajustes se puede cambiar de modelo, por ejemplo a uno más barato como `claude-haiku-5-5` para ahorrar.
+- **Modelo**: `claude-haiku-5-5` con esfuerzo medio por defecto (decidido por el usuario). En Ajustes se puede cambiar de modelo. Sin `fallbacks` del lado del servidor: el SDK de Java solo los expone en la API beta; un rechazo se muestra como mensaje.
 
 ## Reglas de desarrollo (decididas por el usuario)
 

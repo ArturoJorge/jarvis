@@ -13,7 +13,7 @@ data class Settings(
     val prepMinutes: Int = 60,
     val notifyAt: LocalTime = LocalTime.of(20, 0),
     val dayStart: LocalTime = LocalTime.of(6, 0),
-    val model: String = "claude-opus-5-5",
+    val model: String = "claude-haiku-5-5",
 )
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
@@ -39,7 +39,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                     p[prep] ?: 60,
                     p[notify]?.let(LocalTime::parse) ?: LocalTime.of(20, 0),
                     p[start]?.let(LocalTime::parse) ?: LocalTime.of(6, 0),
-                    p[model] ?: "claude-opus-5-5",
+                    p[model] ?: "claude-haiku-5-5",
                 ),
             )
             p[prep] = s.prepMinutes

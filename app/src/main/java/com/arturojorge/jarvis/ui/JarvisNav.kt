@@ -29,6 +29,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arturojorge.jarvis.JarvisApp
+import com.arturojorge.jarvis.chat.ChatScreen
+import com.arturojorge.jarvis.chat.ChatViewModel
 import com.arturojorge.jarvis.settings.SettingsScreen
 import com.arturojorge.jarvis.settings.SettingsViewModel
 import com.arturojorge.jarvis.tomorrow.TomorrowScreen
@@ -60,7 +62,7 @@ fun JarvisNav() {
                 tabs.forEach { (r, label) ->
                     NavigationBarItem(
                         selected = route == r, icon = { Icon(tabIcons.getValue(r), contentDescription = null) }, label = { Text(label) },
-                        onClick = { nav.navigate(r) { popUpTo("tomorrow"); launchSingleTop = true } },
+                        onClick = { nav.navigate(r) { popUpTo("tomorrow") { saveState = true }; launchSingleTop = true; restoreState = true } },
                     )
                 }
             }
@@ -79,8 +81,14 @@ fun JarvisNav() {
                 })
                 SettingsScreen(vm)
             }
-            // Placeholders hasta las Tasks 8, 9 y 10.
-            tabs.drop(1).forEach { (r, n) ->
+            composable("chat") {
+                val vm: ChatViewModel = viewModel(factory = viewModelFactory {
+                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.urgencyRulesStore) }
+                })
+                ChatScreen(vm)
+            }
+            // Placeholders hasta las Tasks 9 y 10.
+            tabs.drop(2).forEach { (r, n) ->
                 composable(r) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("$n: próximamente") } }
             }
         }

@@ -4,6 +4,7 @@ import com.anthropic.client.AnthropicClient
 import com.anthropic.core.JsonValue
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.anthropic.models.messages.ContentBlockParam
+import com.anthropic.models.messages.Message
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
@@ -28,6 +29,13 @@ private val jackson = ObjectMapper()
 
 /** Input de un tool_use (JsonValue del SDK) como JsonObject de kotlinx. */
 internal fun toJsonObject(v: JsonValue): JsonObject = Json.parseToJsonElement(jackson.writeValueAsString(v)).jsonObject
+
+/**
+ * Agrega la respuesta final al historial, salvo que venga vacía: tras proponer, Claude a veces cierra el turno sin texto,
+ * y un mensaje vacío en el medio del historial hace que la API rechace (400) el pedido siguiente.
+ */
+internal fun withAssistant(messages: List<MessageParam>, response: Message): List<MessageParam> =
+    if (response.content().isEmpty()) messages else messages + response.toParam()
 
 data class ChatTurn(val history: List<MessageParam>, val items: List<ChatItem>)
 
@@ -82,10 +90,7 @@ open class ChatEngine(
                         items += ChatItem.ErrorNote(GENERIC_ERROR)
                         return ChatTurn(messages, items)
                     }
-                    else -> {
-                        messages += response.toParam()
-                        return ChatTurn(messages, items)
-                    }
+                    else -> return ChatTurn(withAssistant(messages, response), items)
                 }
             }
             items += ChatItem.ErrorNote(GENERIC_ERROR) // se agotaron las vueltas

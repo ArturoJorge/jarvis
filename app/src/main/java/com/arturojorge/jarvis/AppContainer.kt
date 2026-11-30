@@ -2,9 +2,12 @@ package com.arturojorge.jarvis
 
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import com.arturojorge.jarvis.calendar.GoogleCalendarRepository
+import com.arturojorge.jarvis.google.GoogleAuth
 import com.arturojorge.jarvis.settings.ApiKeyStore
 import com.arturojorge.jarvis.settings.SettingsStore
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
+import okhttp3.OkHttpClient
 
 private val Context.settingsDataStore by preferencesDataStore("settings")
 private val Context.rulesDataStore by preferencesDataStore("urgency_rules")
@@ -14,4 +17,7 @@ class AppContainer(private val context: Context) {
     val settingsStore by lazy { SettingsStore(context.settingsDataStore) }
     val urgencyRulesStore by lazy { UrgencyRulesStore(context.rulesDataStore) }
     val apiKeyStore by lazy { ApiKeyStore(context) }
+    val httpClient by lazy { OkHttpClient() }
+    val googleAuth by lazy { GoogleAuth(context) }
+    val calendarRepository by lazy { GoogleCalendarRepository(googleAuth, httpClient) }
 }

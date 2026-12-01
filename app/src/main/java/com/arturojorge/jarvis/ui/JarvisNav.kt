@@ -87,7 +87,7 @@ fun JarvisNav() {
                 })
                 val mails: MailsViewModel = viewModel(factory = viewModelFactory {
                     initializer {
-                        MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore, c.gmailRepository::unreadIds) {
+                        MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore, c.gmailRepository::unreadIds, c.useClaudeForMails) {
                             ZonedDateTime.now()
                         }
                     }

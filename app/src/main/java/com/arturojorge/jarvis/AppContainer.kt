@@ -19,6 +19,7 @@ import com.arturojorge.jarvis.tasks.GoogleTasksRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -41,6 +42,8 @@ class AppContainer(private val context: Context) {
     val tasksRepository by lazy { GoogleTasksRepository(googleAuth, httpClient) }
     val gmailRepository by lazy { GmailRepository(googleAuth, httpClient) }
     val mailSummarizer by lazy { MailSummarizer({ ClaudeFactory.create(apiKeyStore) }, settingsStore) }
+    /** Sin clave de Claude, el interruptor encendido se comporta como apagado. */
+    val useClaudeForMails: suspend () -> Boolean = { settingsStore.settings.first().mailSummary && apiKeyStore.load() != null }
     val chatEngine by lazy {
         ChatEngine({ ClaudeFactory.create(apiKeyStore) }, ChatTools(calendarRepository, urgencyRulesStore, ZoneId.systemDefault()), settingsStore) {
             ZonedDateTime.now()

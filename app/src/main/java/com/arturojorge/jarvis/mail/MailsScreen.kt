@@ -85,7 +85,7 @@ private fun ReadyContent(s: MailsUiState.Ready, onRefresh: () -> Unit) {
     val sections = mailSections(s.daily, s.unread)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Resumen de las ${s.daily.at.withZoneSameInstant(now.zone).format(DateTimeFormatter.ofPattern("HH:mm"))}",
+            (if (s.specialized) "Resumen" else "Mails") + " de las ${s.daily.at.withZoneSameInstant(now.zone).format(DateTimeFormatter.ofPattern("HH:mm"))}",
             Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
         )
         TextButton(onClick = onRefresh) { Text("Actualizar") }
@@ -96,8 +96,10 @@ private fun ReadyContent(s: MailsUiState.Ready, onRefresh: () -> Unit) {
     sections.urgentUnread.forEach { UrgentCard(it, now) }
     sections.otherUnread.forEach { MailRow(it, now) }
 
-    Text("Resumen general", style = MaterialTheme.typography.titleMedium)
-    Text(s.daily.summary.resumenGeneral)
+    if (s.specialized) {
+        Text("Resumen general", style = MaterialTheme.typography.titleMedium)
+        Text(s.daily.summary.resumenGeneral)
+    }
 
     if (sections.read.isNotEmpty()) {
         Text("Leídos · ${sections.read.size}", style = MaterialTheme.typography.titleMedium)
@@ -126,7 +128,7 @@ private fun UrgentCard(e: MailEntry, now: ZonedDateTime) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(alert))
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(header(e, now), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(e.mail.subject, style = MaterialTheme.typography.titleSmall)
+                Text(subjectOrPlaceholder(e.mail.subject), style = MaterialTheme.typography.titleSmall)
                 e.verdict?.resumen?.takeIf { it.isNotBlank() }?.let { Text(it) }
                 e.verdict?.motivo?.takeIf { it.isNotBlank() }?.let { Text("Es urgente: $it", color = alert) }
             }
@@ -145,7 +147,7 @@ private fun MailRow(e: MailEntry, now: ZonedDateTime) {
             style = MaterialTheme.typography.labelLarge,
             color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(e.mail.subject)
+        Text(subjectOrPlaceholder(e.mail.subject))
         e.verdict?.resumen?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

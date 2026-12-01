@@ -61,7 +61,7 @@ class DailySummaryTest {
         assertEquals("hola", subjectOrPlaceholder("hola"))
     }
 
-    @Test fun empty_inbox_returns_null_without_claude()= runTest {
+    @Test fun empty_inbox_returns_null_without_claude() = runTest {
         val summarizer = MailSummarizer({ error("no se debe llamar a Claude") }, SettingsStore(inMemoryDataStore()))
         val store = DailySummaryStore(inMemoryDataStore())
         assertNull(generateDailySummary({ emptyList() }, summarizer, emptyList(), store, now))

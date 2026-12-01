@@ -24,7 +24,7 @@ fun mailSections(daily: DailySummary, unreadNow: Set<String>?): MailSections {
 
 fun subjectOrPlaceholder(subject: String): String = subject.ifBlank { "(sin asunto)" }
 
-private val es =Locale.forLanguageTag("es")
+private val es = Locale.forLanguageTag("es")
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 private val shortDay = DateTimeFormatter.ofPattern("EEE d/M", es)
 

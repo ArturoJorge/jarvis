@@ -20,16 +20,22 @@ class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val s = runCatching { c.settingsStore.settings.first() }.getOrDefault(Settings())
         val window = todayWindow(now, s.dayStart)
         val msg = morningMessage(c.calendarRepository.eventsResult(window))
+        val useClaude = try {
+            c.useClaudeForMails()
+        } catch (e: Throwable) {
+            e.rethrowFatal()
+            false // que un fallo de ajustes/Keystore nunca impida el aviso
+        }
         // Android puede detener el trabajo expedito: el aviso de la agenda debe salir aunque Claude tarde.
         val mails = withTimeoutOrNull(60.seconds) {
             try {
-                if (!s.mailSummary || c.apiKeyStore.load() == null) MorningMails.None
-                else morningMails(generateDailySummary(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore.rules.first(), c.dailySummaryStore, now))
+                if (useClaude) morningMails(generateDailySummary(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore.rules.first(), c.dailySummaryStore, now))
+                else unreadMorningMails(c.gmailRepository.recentInbox(now.minusHours(24)))
             } catch (e: Throwable) {
                 e.rethrowFatal()
-                MorningMails.Failed
+                if (useClaude) MorningMails.Failed else MorningMails.None
             }
-        } ?: MorningMails.Failed
+        } ?: if (useClaude) MorningMails.Failed else MorningMails.None
         postMorning(applicationContext, msg, mails)
         return Result.success()
     }

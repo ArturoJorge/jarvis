@@ -4,6 +4,7 @@ import com.anthropic.core.JsonValue
 import com.anthropic.models.messages.Tool
 import com.arturojorge.jarvis.calendar.CalendarRepository
 import com.arturojorge.jarvis.calendar.SeriesInfo
+import com.arturojorge.jarvis.calendar.ruleHasCount
 import com.arturojorge.jarvis.calendar.ruleUntil
 import com.arturojorge.jarvis.calendar.ruleWeekdays
 import com.arturojorge.jarvis.google.AuthRequiredException
@@ -135,7 +136,7 @@ class ChatTools(
         }
     }
 
-    private class Found(val ref: EventRef, val series: SeriesInfo?)
+    private class Found(val ref: EventRef, val series: SeriesInfo?, val multiDay: Boolean)
 
     /** El evento y su serie (si es una instancia), o el [ToolOutcome] de error si no se puede tocar. */
     private suspend fun find(input: JsonObject): Pair<Found?, ToolOutcome?> {
@@ -144,11 +145,15 @@ class ChatTools(
         return try {
             val e = calendar.getEvent(id) ?: return notFound
             val series = e.seriesId?.let { calendar.getSeries(it) ?: return notFound }
+            // Con COUNT no se sabe si quedan fechas, y cortarla a ayer podría alargarla hacia el pasado.
+            if (series != null && ruleHasCount(series.rule)) {
+                return null to ToolOutcome("No puedo editar esa serie desde Jarvis; hazlo en Google Calendar.", true, null)
+            }
             if (series != null && ruleUntil(series.rule, zone)?.let { it < today() } == true) {
                 return null to ToolOutcome("Esa serie ya terminó.", true, null)
             }
             val ref = EventRef(e.id, e.seriesId, e.title, e.allDay, e.date, e.start?.toLocalTime(), e.end?.toLocalTime())
-            Found(ref, series) to null
+            Found(ref, series, e.multiDay) to null
         } catch (e: AuthRequiredException) {
             null to ToolOutcome(RECONNECT, true, ChatItem.ErrorNote(RECONNECT))
         } catch (e: CancellationException) {
@@ -173,6 +178,14 @@ class ChatTools(
         fun str(k: String) = (input[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
         val allDay = (input["todo_el_dia"] as? JsonPrimitive)?.booleanOrNull ?: ref.allDay
         val date = str("fecha") ?: ref.date.toString()
+        if (found.multiDay) {
+            // Solo se renombra: EventProposal no representa varios días y una serie nueva quedaría de un día.
+            fun differs(k: String, old: LocalTime?) = str(k)?.let { runCatching { LocalTime.parse(it) }.getOrNull() != old } == true
+            if (series != null || date != ref.date.toString() || allDay != ref.allDay || differs("inicio", ref.start) || differs("fin", ref.end)) {
+                return ToolOutcome("Ese evento dura varios días; cámbialo en Google Calendar.", true, null)
+            }
+            return card(EventChangeProposal(ref, EventProposal(str("titulo") ?: ref.title, ref.allDay, ref.date, ref.start, ref.end, null), false))
+        }
         if (series != null) {
             if (date != ref.date.toString() || allDay != ref.allDay) {
                 return ToolOutcome("En una serie solo puedo cambiar el título, la hora y la duración.", true, null)

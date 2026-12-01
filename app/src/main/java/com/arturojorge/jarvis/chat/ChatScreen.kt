@@ -122,7 +122,7 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                 when (p) {
                     is EventProposal -> EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
                     is TaskProposal -> TaskEditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
-                    is EventChangeProposal -> EditForm(p.updated, lockDate = p.fromToday, onCancel = { editing = false }) { vm.edit(card, p.copy(updated = it)) }
+                    is EventChangeProposal -> EditForm(p.updated, lockDate = p.fromToday, allowRepeat = false, onCancel = { editing = false }) { vm.edit(card, p.copy(updated = it)) }
                     is EventDeleteProposal -> Unit // el borrado no se edita
                 }
                 return@Column
@@ -182,7 +182,7 @@ private fun EventSummary(p: EventProposal) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditForm(p: EventProposal, lockDate: Boolean = false, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
+private fun EditForm(p: EventProposal, lockDate: Boolean = false, allowRepeat: Boolean = true, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
     var title by remember { mutableStateOf(p.title) }
     var date by remember { mutableStateOf(p.date.toString()) }
     var start by remember { mutableStateOf(p.start?.toString().orEmpty()) }
@@ -204,11 +204,11 @@ private fun EditForm(p: EventProposal, lockDate: Boolean = false, onCancel: () -
         OutlinedTextField(start, { start = it }, label = { Text("Inicio (HH:mm)") })
         OutlinedTextField(end, { end = it }, label = { Text("Fin (HH:mm)") })
     }
-    if (!lockDate) Row(verticalAlignment = Alignment.CenterVertically) {
+    if (allowRepeat) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Se repite", Modifier.weight(1f))
         Switch(repeats, { repeats = it })
     }
-    if (repeats && !lockDate) {
+    if (repeats && allowRepeat) {
         // FlowRow: siete chips no entran en una fila en teléfonos angostos.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             DayOfWeek.entries.forEach { d ->

@@ -33,13 +33,17 @@ private fun eventFrom(o: JsonObject, zone: ZoneId): CalendarEvent? {
     val start = o["start"] as? JsonObject ?: return null
     val end = o["end"] as? JsonObject
     val title = o["summary"]?.jsonPrimitive?.content ?: "(sin título)"
-    val seriesId = o["recurringEventId"]?.jsonPrimitive?.content
+    // La maestra de una serie (trae `recurrence`) es su propia serie: no se puede tratar como evento suelto.
+    val seriesId = o["recurringEventId"]?.jsonPrimitive?.content ?: id.takeIf { o["recurrence"] != null }
     val startDate = start["date"]?.jsonPrimitive?.content
     return if (startDate != null) {
-        CalendarEvent(id, title, true, LocalDate.parse(startDate), null, null, seriesId)
+        val date = LocalDate.parse(startDate)
+        val endDate = end?.get("date")?.jsonPrimitive?.content?.let { LocalDate.parse(it) }
+        CalendarEvent(id, title, true, date, null, null, seriesId, endDate != null && endDate > date.plusDays(1))
     } else {
         val s = zoned(start, zone) ?: return null
-        CalendarEvent(id, title, false, s.toLocalDate(), s, end?.let { zoned(it, zone) }, seriesId)
+        val e = end?.let { zoned(it, zone) }
+        CalendarEvent(id, title, false, s.toLocalDate(), s, e, seriesId, e != null && e > s.toLocalDate().plusDays(1).atStartOfDay(zone))
     }
 }
 

@@ -41,11 +41,14 @@ class ChatToolsTest {
     private val e1 = CalendarEvent("e1", "Dentista", false, day, day.atTime(15, 0).atZone(zone), day.atTime(16, 30).atZone(zone))
     private val inst = CalendarEvent("e2_20261203", "Clase", false, day, day.atTime(9, 0).atZone(zone), day.atTime(10, 0).atZone(zone), "e2")
     private val instEnded = inst.copy(id = "e3_20261203", seriesId = "e3")
-    private val byId = mapOf("e1" to e1, inst.id to inst, instEnded.id to instEnded)
+    private val instCount = inst.copy(id = "e4_20261203", seriesId = "e4")
+    private val trip = CalendarEvent("t1", "Viaje", true, LocalDate.of(2026, 12, 7), null, null, multiDay = true)
+    private val byId = mapOf("e1" to e1, inst.id to inst, instEnded.id to instEnded, instCount.id to instCount, trip.id to trip)
     private val weekly = "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270630T000000Z"
     private val seriesById = mapOf(
         "e2" to SeriesInfo(weekly, LocalDate.of(2026, 9, 2), false, LocalTime.of(9, 0), LocalTime.of(10, 0), "Clase"),
         "e3" to SeriesInfo("RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261101T000000Z", LocalDate.of(2026, 9, 2), false, LocalTime.of(9, 0), LocalTime.of(10, 0), "Clase"),
+        "e4" to SeriesInfo("RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10", LocalDate.of(2026, 9, 2), false, LocalTime.of(9, 0), LocalTime.of(10, 0), "Clase"),
     )
 
     private fun obj(vararg pairs: Pair<String, Any>) = JsonObject(
@@ -164,7 +167,34 @@ class ChatToolsTest {
         assertTrue(p.fromToday)
         assertEquals("e2", p.target.seriesId)
     }
+
+    @Test fun count_series_is_rejected() = runTest {
+        val text = "No puedo editar esa serie desde Jarvis; hazlo en Google Calendar."
+        val change = tools.dispatch("propose_event_change", obj("id" to "e4_20261203", "titulo" to "Otra"))
+        assertEquals(text, change.resultText)
+        assertTrue(change.isError)
+        val delete = tools.dispatch("propose_event_delete", obj("id" to "e4_20261203"))
+        assertEquals(text, delete.resultText)
+        assertNull(delete.item)
+    }
+
+    @Test fun multi_day_date_change_is_rejected() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "t1", "fecha" to "2026-12-08"))
+        assertTrue(o.isError)
+        assertEquals("Ese evento dura varios días; cámbialo en Google Calendar.", o.resultText)
+        assertTrue(tools.dispatch("propose_event_change", obj("id" to "t1", "todo_el_dia" to false, "inicio" to "10:00")).isError)
+    }
+
+    @Test fun multi_day_rename_is_allowed() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "t1", "titulo" to "Viaje a Mendoza", "fecha" to "2026-12-07"))
+        assertFalse(o.resultText, o.isError)
+        val p = (o.item as ChatItem.ProposalCard).proposal as EventChangeProposal
+        assertEquals("Viaje a Mendoza", p.updated.title)
+        assertEquals(LocalDate.of(2026, 12, 7), p.updated.date)
+        assertTrue(p.updated.allDay)
+    }
 }
+
 
 class ToJsonObjectTest {
     @Test fun sdk_input_converts_to_json_object() {

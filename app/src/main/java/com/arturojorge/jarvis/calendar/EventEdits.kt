@@ -3,6 +3,7 @@ package com.arturojorge.jarvis.calendar
 import com.arturojorge.jarvis.chat.EventChangeProposal
 import com.arturojorge.jarvis.chat.EventDeleteProposal
 import com.arturojorge.jarvis.chat.EventProposal
+import com.arturojorge.jarvis.chat.EventRef
 import com.arturojorge.jarvis.chat.firstOccurrence
 import com.arturojorge.jarvis.google.GoogleHttpException
 import java.time.LocalDate
@@ -27,9 +28,11 @@ interface EventsApi {
     suspend fun create(body: String)
 }
 
-/** Cuerpo del PATCH: título, inicio y fin (con zona, que Calendar exige en series). */
-fun patchBody(p: EventProposal, zone: ZoneId): String = buildJsonObject {
-    put("summary", p.title)
+/** Cuerpo del PATCH con solo lo que cambia respecto de [target]; inicio y fin van con zona, que Calendar exige en series. */
+fun patchBody(target: EventRef, p: EventProposal, zone: ZoneId): String = buildJsonObject {
+    if (p.title != target.title) put("summary", p.title)
+    // Sin cambio de horario no se reescriben inicio y fin (un evento de varios días quedaría de uno).
+    if (p.allDay == target.allDay && p.date == target.date && p.start == target.start && p.end == target.end) return@buildJsonObject
     // Se anula el campo que no se usa para poder pasar de evento con hora a día completo y viceversa.
     if (p.allDay) {
         putJsonObject("start") { put("date", p.date.toString()); put("dateTime", JsonNull); put("timeZone", zone.id) }
@@ -44,21 +47,29 @@ fun patchBody(p: EventProposal, zone: ZoneId): String = buildJsonObject {
 /** PATCH reemplaza la lista entera: se manda completa para no perder EXDATE/RDATE. */
 fun recurrenceBody(recurrence: List<String>): String = buildJsonObject { putJsonArray("recurrence") { recurrence.forEach { add(JsonPrimitive(it)) } } }.toString()
 
-/** La lista de la serie con solo su RRULE cortada para terminar ayer. */
-private fun cutAtYesterday(s: SeriesInfo, today: LocalDate, zone: ZoneId) =
-    recurrenceBody(s.recurrence.map { if (it == s.rule) truncatedRule(s.rule, today.minusDays(1), s.allDay, zone) else it })
+/**
+ * La lista de la serie con solo su RRULE cortada para terminar ayer, o `null` si cortarla la alargaría hacia el pasado
+ * (termina por `COUNT` o su `UNTIL` ya es ayer o antes).
+ */
+private fun cutAtYesterday(s: SeriesInfo, today: LocalDate, zone: ZoneId): String? {
+    val yesterday = today.minusDays(1)
+    if (ruleHasCount(s.rule) || ruleUntil(s.rule, zone)?.let { it <= yesterday } == true) return null
+    return recurrenceBody(s.recurrence.map { if (it == s.rule) truncatedRule(s.rule, yesterday, s.allDay, zone) else it })
+}
 
 /** La serie releída al confirmar; si ya no está, 410 para que la UI diga que no existe. */
 private suspend fun freshSeries(api: EventsApi, id: String) = api.series(id) ?: throw GoogleHttpException(410)
 
 suspend fun applyChange(api: EventsApi, p: EventChangeProposal, today: LocalDate, zone: ZoneId) {
     val seriesId = p.target.seriesId
-    if (seriesId == null) return api.patch(p.target.eventId, patchBody(p.updated, zone))
+    if (seriesId == null) return api.patch(p.target.eventId, patchBody(p.target, p.updated, zone))
     val s = freshSeries(api, seriesId)
     // La serie entera es futura: se cambia la maestra conservando su fecha de inicio.
-    if (s.firstDate >= today) return api.patch(seriesId, patchBody(p.updated.copy(date = s.firstDate), zone))
+    if (s.firstDate >= today) return api.patch(seriesId, patchBody(p.target.copy(date = s.firstDate), p.updated.copy(date = s.firstDate), zone))
     val repeat = requireNotNull(p.updated.repeat) { "cambio de serie sin días" }
-    api.patch(seriesId, cutAtYesterday(s, today, zone))
+    // Sin fechas desde hoy que cambiar: para el usuario, el evento ya no existe.
+    val cut = cutAtYesterday(s, today, zone) ?: throw GoogleHttpException(410)
+    api.patch(seriesId, cut)
     val first = firstOccurrence(today, repeat.days)
     if (first > repeat.until) return // No quedan fechas desde hoy: basta con el corte.
     try {
@@ -75,5 +86,5 @@ suspend fun applyDelete(api: EventsApi, p: EventDeleteProposal, today: LocalDate
     val s = freshSeries(api, seriesId)
     // Las fechas pasadas nunca se tocan: una serie que ya empezó solo se acorta hasta ayer.
     if (s.firstDate >= today) api.delete(seriesId)
-    else api.patch(seriesId, cutAtYesterday(s, today, zone))
+    else cutAtYesterday(s, today, zone)?.let { api.patch(seriesId, it) } // null: no quedan fechas desde hoy, nada que borrar
 }

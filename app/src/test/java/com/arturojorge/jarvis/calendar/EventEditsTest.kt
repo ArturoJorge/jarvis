@@ -170,7 +170,7 @@ class EventEditsTest {
         assertEquals(1, api.calls.size)
         assertEquals("patch e1", api.calls[0].first)
         val body = obj(api.calls[0].second)
-        assertEquals("Dentista", body["summary"]!!.jsonPrimitive.content)
+        assertTrue("el título no cambió", "summary" !in body)
         assertEquals("2026-12-04T09:00:00-03:00", body["start"]!!.jsonObject["dateTime"]!!.jsonPrimitive.content)
         assertEquals("2026-12-04T09:30:00-03:00", body["end"]!!.jsonObject["dateTime"]!!.jsonPrimitive.content)
     }
@@ -188,5 +188,51 @@ class EventEditsTest {
         val api = FakeEventsApi(null)
         applyDelete(api, EventDeleteProposal(single, false), today, zone)
         assertEquals(listOf("delete" to "e1"), api.calls)
+    }
+
+    private suspend fun assertGone(block: suspend () -> Unit) {
+        try { block(); fail("debía lanzar") } catch (e: GoogleHttpException) { assertEquals(410, e.code) }
+    }
+
+    @Test fun delete_series_already_ended_writes_nothing() = runTest {
+        // UNTIL 15/11, anterior a ayer: cortar a ayer la alargaría hacia el pasado.
+        val s = series(LocalDate.of(2026, 11, 2)).copy(rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261115T025959Z")
+        val api = FakeEventsApi(s.copy(recurrence = listOf(s.rule)))
+        applyDelete(api, EventDeleteProposal(instance, true), today, zone)
+        assertEquals(emptyList<Pair<String, String>>(), api.writes)
+    }
+
+    @Test fun delete_count_series_writes_nothing() = runTest {
+        val s = series(LocalDate.of(2026, 11, 2)).copy(rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3")
+        val api = FakeEventsApi(s.copy(recurrence = listOf(s.rule)))
+        applyDelete(api, EventDeleteProposal(instance, true), today, zone)
+        assertEquals(emptyList<Pair<String, String>>(), api.writes)
+    }
+
+    @Test fun change_count_series_is_gone_and_writes_nothing() = runTest {
+        val s = series(LocalDate.of(2026, 11, 2)).copy(rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=30")
+        val api = FakeEventsApi(s.copy(recurrence = listOf(s.rule)))
+        assertGone { applyChange(api, EventChangeProposal(instance, newTimes, true), today, zone) }
+        assertEquals(emptyList<Pair<String, String>>(), api.writes)
+    }
+
+    @Test fun change_series_ending_yesterday_is_gone_and_writes_nothing() = runTest {
+        val s = series(LocalDate.of(2026, 11, 2)).copy(rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261201T025959Z")
+        val api = FakeEventsApi(s.copy(recurrence = listOf(s.rule)))
+        assertGone { applyChange(api, EventChangeProposal(instance, newTimes, true), today, zone) }
+        assertEquals(emptyList<Pair<String, String>>(), api.writes)
+    }
+
+    @Test fun rename_single_sends_only_title() = runTest {
+        val api = FakeEventsApi(null)
+        val updated = EventProposal("Dentista nuevo", false, single.date, ten, eleven, null)
+        applyChange(api, EventChangeProposal(single, updated, false), today, zone)
+        assertEquals(listOf("patch e1" to """{"summary":"Dentista nuevo"}"""), api.writes)
+    }
+
+    @Test fun rename_future_series_sends_only_title() = runTest {
+        val api = FakeEventsApi(series(LocalDate.of(2026, 12, 2)))
+        applyChange(api, EventChangeProposal(instance, newTimes.copy(start = ten, end = eleven), true), today, zone)
+        assertEquals(listOf("patch e2" to """{"summary":"Gym fuerte"}"""), api.writes)
     }
 }

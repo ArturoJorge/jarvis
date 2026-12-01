@@ -33,6 +33,9 @@ fun ruleUntil(rule: String, zone: ZoneId): LocalDate? {
     } else LocalDate.parse(u.take(8), DateTimeFormatter.BASIC_ISO_DATE)
 }
 
+/** La regla termina por cantidad (`COUNT`): Jarvis no sabe dónde cae su última fecha. */
+fun ruleHasCount(rule: String) = part(rule, "COUNT") != null
+
 /** Días de `BYDAY` si la regla es semanal; si no, `null`. */
 fun ruleWeekdays(rule: String): Set<DayOfWeek>? {
     if (part(rule, "FREQ") != "WEEKLY") return null

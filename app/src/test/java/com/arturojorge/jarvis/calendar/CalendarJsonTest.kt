@@ -110,4 +110,21 @@ class CalendarJsonTest {
         assertEquals(listOf("EXDATE:20261201", "RRULE:FREQ=WEEKLY;BYDAY=MO"), s.recurrence)
         assertNull(parseSeries("""{"id":"x","summary":"Y","start":{"date":"2026-12-04"}}""", zone))
     }
+
+    @Test
+    fun series_master_is_its_own_series() {
+        val e = parseEvent("""{"id":"abc","recurrence":["RRULE:FREQ=WEEKLY;BYDAY=MO"],"summary":"X","start":{"date":"2026-12-07"}}""", zone)!!
+        assertEquals("abc", e.seriesId)
+    }
+
+    @Test
+    fun multi_day_events_are_marked() {
+        fun allDay(end: String) = parseEvent("""{"id":"a","summary":"X","start":{"date":"2026-12-07"},"end":{"date":"$end"}}""", zone)!!.multiDay
+        assertEquals(false, allDay("2026-12-08"))
+        assertEquals(true, allDay("2026-12-12"))
+        val timed = """{"id":"a","summary":"X","start":{"dateTime":"2026-12-07T13:00:00Z"},"end":{"dateTime":"2026-12-09T15:00:00Z"}}"""
+        assertEquals(true, parseEvent(timed, zone)!!.multiDay)
+        val sameDay = """{"id":"a","summary":"X","start":{"dateTime":"2026-12-07T13:00:00Z"},"end":{"dateTime":"2026-12-07T15:00:00Z"}}"""
+        assertEquals(false, parseEvent(sameDay, zone)!!.multiDay)
+    }
 }

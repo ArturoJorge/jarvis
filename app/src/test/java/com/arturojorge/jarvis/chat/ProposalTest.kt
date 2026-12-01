@@ -115,6 +115,6 @@ class ProposalTest {
 
     @Test fun delete_summary_texts() {
         assertEquals("Borrar: Reunión · mar 1/12 · 10:00–11:00", deleteSummary(EventDeleteProposal(ref, false)))
-        assertEquals("Desde hoy: Borrar: Todo · mar 1/12 · Todo el día", deleteSummary(EventDeleteProposal(ref.copy(title = "Todo", allDay = true, start = null, end = null), true)))
+        assertEquals("Borrar la serie desde hoy: Todo · mar 1/12 · Todo el día (todas las fechas siguientes)", deleteSummary(EventDeleteProposal(ref.copy(title = "Todo", allDay = true, start = null, end = null), true)))
     }
 }

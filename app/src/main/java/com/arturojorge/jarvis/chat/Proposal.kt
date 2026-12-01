@@ -56,7 +56,9 @@ fun changeSummary(p: EventChangeProposal): String {
     return "${seriesPrefix(p.fromToday)}Cambiar: ${p.target.title} · ${p.target.whenText()} → ${whenText(u.allDay, u.date, u.start, u.end)}"
 }
 
-fun deleteSummary(p: EventDeleteProposal) = "${seriesPrefix(p.fromToday)}Borrar: ${p.target.title} · ${p.target.whenText()}"
+fun deleteSummary(p: EventDeleteProposal) =
+    if (p.fromToday) "Borrar la serie desde hoy: ${p.target.title} · ${p.target.whenText()} (todas las fechas siguientes)"
+    else "Borrar: ${p.target.title} · ${p.target.whenText()}"
 
 /** Tarea (entrega) de Google Tasks; Tasks solo guarda la fecha. */
 data class TaskProposal(val title: String, val due: LocalDate, val notes: String?) : Proposal

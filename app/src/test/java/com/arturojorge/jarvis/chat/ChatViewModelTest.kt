@@ -45,7 +45,7 @@ class ChatViewModelTest {
         override suspend fun complete(id: String) = error("no se usa")
     }
     private val engine = object : ChatEngine({ null }, ChatTools(calendar, rules, zone), SettingsStore(inMemoryDataStore()), { ZonedDateTime.now(zone) }) {
-        override suspend fun send(history: List<MessageParam>, userText: String) =
+        override suspend fun send(history: List<MessageParam>, userText: String, onText: (String) -> Unit) =
             ChatTurn(history, listOf(ChatItem.ProposalCard(proposal, CardStatus.PENDING)))
     }
 
@@ -72,7 +72,7 @@ class ChatViewModelTest {
     @Test fun confirm_task_creates_task_not_event() {
         val task = TaskProposal("TP", LocalDate.of(2026, 12, 4), null)
         val taskEngine = object : ChatEngine({ null }, ChatTools(calendar, rules, zone), SettingsStore(inMemoryDataStore()), { ZonedDateTime.now(zone) }) {
-            override suspend fun send(history: List<MessageParam>, userText: String) =
+            override suspend fun send(history: List<MessageParam>, userText: String, onText: (String) -> Unit) =
                 ChatTurn(history, listOf(ChatItem.ProposalCard(task, CardStatus.PENDING)))
         }
         val vm = ChatViewModel(taskEngine, calendar, tasks, rules)

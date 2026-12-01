@@ -1,6 +1,7 @@
 package com.arturojorge.jarvis.chat
 
 import com.anthropic.client.AnthropicClient
+import com.anthropic.helpers.MessageAccumulator
 import com.anthropic.core.JsonValue
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.anthropic.models.messages.CacheControlEphemeral
@@ -9,6 +10,7 @@ import com.anthropic.models.messages.Message
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
+import com.anthropic.models.messages.RawMessageStreamEvent
 import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.Tool
 import com.anthropic.models.messages.ToolResultBlockParam
@@ -70,6 +72,20 @@ internal fun buildChatParams(model: String, messages: List<MessageParam>, tools:
         .build()
 }
 
+/** Acumula los eventos de una vuelta y avisa cada fragmento de texto a medida que llega. */
+internal fun collectRound(events: Iterable<RawMessageStreamEvent>, onText: (String) -> Unit): Message {
+    val acc = MessageAccumulator.create()
+    for (event in events) {
+        acc.accumulate(event)
+        event.contentBlockDelta().flatMap { it.delta().text() }.ifPresent { onText(it.text()) }
+    }
+    return acc.message()
+}
+
+/** Ante un error a mitad de vuelta, el texto parcial queda como mensaje de Jarvis, debajo la nota de error. */
+internal fun itemsOnError(shown: List<ChatItem>, partial: String, e: Throwable): List<ChatItem> =
+    shown + listOfNotNull(partial.takeIf { it.isNotBlank() }?.let { ChatItem.Assistant(it) }) + ChatItem.ErrorNote(userMessageFor(e))
+
 data class ChatTurn(val history: List<MessageParam>, val items: List<ChatItem>)
 
 open class ChatEngine(
@@ -79,17 +95,24 @@ open class ChatEngine(
     private val clock: () -> ZonedDateTime,
     private val recorder: UsageRecorder = UsageRecorder { _, _, _ -> },
 ) {
-    open suspend fun send(history: List<MessageParam>, userText: String): ChatTurn {
+    open suspend fun send(history: List<MessageParam>, userText: String, onText: (String) -> Unit = {}): ChatTurn {
         val client = withContext(Dispatchers.IO) { clientFactory() } ?: throw MissingApiKeyException()
         val items = mutableListOf<ChatItem>()
+        var partial = StringBuilder() // texto de la vuelta en curso
         try {
             val now = clock()
             val model = settings.settings.first().model
             val messages = (history + MessageParam.ofUser(userTurnText(now, userText))).toMutableList()
             repeat(MAX_ROUNDS) {
                 val params = buildChatParams(model, messages, tools.definitions)
-                val response = withContext(Dispatchers.IO) { client.messages().create(params) }
+                partial = StringBuilder()
+                val response = withContext(Dispatchers.IO) {
+                    client.messages().createStreaming(params).use { stream ->
+                        collectRound(Iterable { stream.stream().iterator() }) { partial.append(it); onText(it) }
+                    }
+                }
                 try { recorder.record(UsageKind.CHAT, model, tokensOf(response.usage())) } catch (e: Throwable) { e.rethrowFatal() }
+                partial = StringBuilder() // ya está en los ítems
                 val stop = response.stopReason().orElse(null)
                 response.content().forEach { b -> b.text().ifPresent { if (it.text().isNotBlank()) items += ChatItem.Assistant(it.text()) } }
                 val toolUses = response.content().mapNotNull { it.toolUse().orElse(null) }
@@ -126,7 +149,7 @@ open class ChatEngine(
         } catch (e: Throwable) {
             e.rethrowFatal()
             // Se conservan los ítems ya mostrados (p. ej. una regla ya guardada); el historial vuelve al de antes por si quedó un tool_use sin resultado.
-            return ChatTurn(history, items + ChatItem.ErrorNote(userMessageFor(e)))
+            return ChatTurn(history, itemsOnError(items, partial.toString(), e))
         } finally {
             // close() libera sockets: en el hilo principal Android lanza NetworkOnMainThreadException.
             withContext(NonCancellable + Dispatchers.IO) { client.close() }

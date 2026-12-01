@@ -1,5 +1,6 @@
 package com.arturojorge.jarvis.settings
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
@@ -10,11 +11,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsStoreTest {
-    @Test fun morning_mails_defaults_on_and_persists_off() = runTest {
+    @Test fun mail_summary_defaults_off_and_persists_on() = runTest {
         val store = SettingsStore(inMemoryDataStore())
-        assertTrue(store.settings.first().morningMails)
-        store.update { it.copy(morningMails = false) }
-        assertFalse(store.settings.first().morningMails)
+        assertFalse(store.settings.first().mailSummary)
+        store.update { it.copy(mailSummary = true) }
+        assertTrue(store.settings.first().mailSummary)
+    }
+
+    @Test fun old_morning_mails_key_is_ignored() = runTest {
+        val ds = inMemoryDataStore()
+        ds.edit { it[booleanPreferencesKey("morning_mails")] = true }
+        assertFalse(SettingsStore(ds).settings.first().mailSummary)
     }
 
     @Test fun theme_defaults_to_auto_and_persists() = runTest {

@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -131,10 +132,13 @@ fun SettingsScreen(vm: SettingsViewModel) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Mails urgentes en el aviso de la mañana", Modifier.weight(1f))
-            Switch(checked = s.morningMails, onCheckedChange = { v ->
-                scope.launch { vm.settings.update { it.copy(morningMails = v) } }
+            Text("Resumen de mails especializado", Modifier.weight(1f))
+            Switch(checked = s.mailSummary, onCheckedChange = { v ->
+                scope.launch { vm.settings.update { it.copy(mailSummary = v) } }
             })
+        }
+        if (!s.mailSummary) {
+            Text("Las reglas de urgencia solo se aplican con el resumen especializado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         ThemeRow(s.theme) { t -> scope.launch { vm.settings.update { it.copy(theme = t) } } }

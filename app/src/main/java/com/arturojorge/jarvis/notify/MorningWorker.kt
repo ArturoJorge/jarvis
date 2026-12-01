@@ -23,7 +23,7 @@ class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Android puede detener el trabajo expedito: el aviso de la agenda debe salir aunque Claude tarde.
         val mails = withTimeoutOrNull(60.seconds) {
             try {
-                if (!s.morningMails || c.apiKeyStore.load() == null) MorningMails.None
+                if (!s.mailSummary || c.apiKeyStore.load() == null) MorningMails.None
                 else morningMails(generateDailySummary(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore.rules.first(), c.dailySummaryStore, now))
             } catch (e: Throwable) {
                 e.rethrowFatal()

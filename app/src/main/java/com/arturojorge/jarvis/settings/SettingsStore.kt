@@ -15,7 +15,7 @@ data class Settings(
     val notifyAt: LocalTime = LocalTime.of(20, 0),
     val dayStart: LocalTime = LocalTime.of(6, 0),
     val model: String = "claude-haiku-5-5",
-    val morningMails: Boolean = true,
+    val mailSummary: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.AUTO,
     /** Horas ocupadas por día a partir de las cuales la pestaña Semana marca el día. */
     val dailyLimitHours: Int = 6,
@@ -29,7 +29,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     private val notify = stringPreferencesKey("notify_at")
     private val start = stringPreferencesKey("day_start")
     private val model = stringPreferencesKey("model")
-    private val morningMails = booleanPreferencesKey("morning_mails")
+    private val mailSummary = booleanPreferencesKey("mail_summary")
     private val theme = stringPreferencesKey("theme")
     private val limit = intPreferencesKey("daily_limit_hours")
 
@@ -40,7 +40,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             p[notify]?.let(LocalTime::parse) ?: d.notifyAt,
             p[start]?.let(LocalTime::parse) ?: d.dayStart,
             p[model] ?: d.model,
-            p[morningMails] ?: d.morningMails,
+            p[mailSummary] ?: d.mailSummary,
             ThemeChoice.entries.firstOrNull { it.name == p[theme] } ?: d.theme,
             p[limit] ?: d.dailyLimitHours,
         )
@@ -55,7 +55,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             p[notify] = s.notifyAt.toString()
             p[start] = s.dayStart.toString()
             p[model] = s.model
-            p[morningMails] = s.morningMails
+            p[mailSummary] = s.mailSummary
             p[theme] = s.theme.name
             p[limit] = s.dailyLimitHours
         }

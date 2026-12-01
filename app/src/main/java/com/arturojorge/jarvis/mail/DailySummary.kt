@@ -12,7 +12,16 @@ import kotlinx.serialization.json.Json
 
 // MailItem no es serializable (ZonedDateTime): se guarda solo lo necesario para mostrar y abrir el mail.
 @Serializable
-data class SavedMail(val id: String, val threadId: String, val from: String, val subject: String)
+data class SavedMail(
+    val id: String,
+    val threadId: String,
+    val from: String,
+    val subject: String,
+    /** ISO; null en resúmenes guardados antes de que se guardara la fecha. */
+    val date: String? = null,
+    /** Estado al generar el resumen; al abrir la pestaña se consulta el actual a Gmail. */
+    val unread: Boolean = true,
+)
 
 @Serializable
 data class DailySummary(val summary: MailSummary, val mails: List<SavedMail>, val generatedAt: String) {
@@ -41,6 +50,6 @@ suspend fun generateDailySummary(
     val batch = prepareBatch(fetch(now.minusHours(24)))
     if (batch.isEmpty()) return null
     val summary = summarizer.summarize(batch, rules)
-    return DailySummary(summary, batch.map { SavedMail(it.id, it.threadId, it.from, it.subject) }, now.toString())
+    return DailySummary(summary, batch.map { SavedMail(it.id, it.threadId, it.from, it.subject, it.date.toString(), it.unread) }, now.toString())
         .also { store.save(it) }
 }

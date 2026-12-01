@@ -1,5 +1,7 @@
 package com.arturojorge.jarvis.chat
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,14 +51,14 @@ private val dayFormat = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.f
 private val shortDay = DateTimeFormatter.ofPattern("EEE d/M", Locale.forLanguageTag("es"))
 private val DAY_CHIPS = listOf("L", "M", "M", "J", "V", "S", "D")
 
+/** La conversación: mensajes y tarjetas. Se muestra expandida dentro del inicio. */
 @Composable
-fun ChatScreen(vm: ChatViewModel) {
+fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
     val items by vm.items.collectAsState()
     val busy by vm.busy.collectAsState()
-    var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     LaunchedEffect(items.size) { if (items.isNotEmpty()) list.animateScrollToItem(items.lastIndex) }
-    Column(Modifier.fillMaxSize()) {
+    Column(modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -74,11 +76,22 @@ fun ChatScreen(vm: ChatViewModel) {
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Escribe a Jarvis…") })
-            IconButton(onClick = { vm.send(input); input = "" }, enabled = !busy && input.isNotBlank()) {
-                Icon(Icons.Default.Send, contentDescription = "Enviar")
-            }
+    }
+}
+
+/** Caja fija abajo del inicio. Deja lugar a la derecha para el micrófono (más adelante). */
+@Composable
+fun ChatInput(vm: ChatViewModel, onSent: () -> Unit) {
+    val busy by vm.busy.collectAsState()
+    var input by rememberSaveable { mutableStateOf("") }
+    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Pregúntale a Jarvis") })
+        IconButton(
+            onClick = { vm.send(input); input = ""; onSent() },
+            enabled = !busy && input.isNotBlank(),
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(Icons.Default.Send, contentDescription = "Enviar")
         }
     }
 }

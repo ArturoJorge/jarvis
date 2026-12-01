@@ -59,4 +59,20 @@ class MailsViewModelTest {
         vm.onOpen()
         assertEquals(MailsUiState.Ready(daily), vm.state.value)
     }
+
+    @Test fun unread_state_is_fetched_from_gmail_on_open() {
+        val daily = dailyAt(today10am.withHour(6))
+        runBlocking { store.save(daily) }
+        val vm = MailsViewModel({ error("no se debe pedir la bandeja") }, noClaude, rules, store, unreadIds = { setOf("1") }) { today10am }
+        vm.onOpen()
+        assertEquals(MailsUiState.Ready(daily, setOf("1")), vm.state.value)
+    }
+
+    @Test fun unread_fetch_failure_keeps_saved_state() {
+        val daily = dailyAt(today10am.withHour(6))
+        runBlocking { store.save(daily) }
+        val vm = MailsViewModel({ error("no") }, noClaude, rules, store, unreadIds = { throw java.io.IOException() }) { today10am }
+        vm.onOpen()
+        assertEquals(MailsUiState.Ready(daily, null), vm.state.value)
+    }
 }

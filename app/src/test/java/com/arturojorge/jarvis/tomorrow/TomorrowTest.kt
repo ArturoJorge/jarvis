@@ -77,4 +77,30 @@ class TomorrowTest {
         val r = suggestAlarm(listOf(nine), w, Duration.ofMinutes(60)) as AlarmSuggestion.Suggested
         assertEquals(LocalTime.of(8, 0), r.alarmAt.toLocalTime())
     }
+
+    @Test fun home_mode_by_hour() {
+        assertEquals(HomeMode.TOMORROW, homeMode(LocalTime.of(5, 59), LocalTime.of(6, 0))) // antes del inicio del día, "mañana" es hoy
+        assertEquals(HomeMode.TODAY, homeMode(LocalTime.of(6, 0), LocalTime.of(6, 0)))
+        assertEquals(HomeMode.TODAY, homeMode(LocalTime.of(16, 59), LocalTime.of(6, 0)))
+        assertEquals(HomeMode.TOMORROW, homeMode(LocalTime.of(17, 0), LocalTime.of(6, 0)))
+        assertEquals(HomeMode.TOMORROW, homeMode(LocalTime.of(23, 0), LocalTime.of(6, 0)))
+    }
+
+    private val utc = ZoneId.of("UTC")
+    private fun timed(id: String, h: Int, hours: Long): CalendarEvent {
+        val s = ZonedDateTime.of(2026, 12, 1, h, 0, 0, 0, utc)
+        return CalendarEvent(id, id, false, s.toLocalDate(), s, s.plusHours(hours))
+    }
+
+    @Test fun remaining_today_drops_finished_keeps_current_and_all_day_first() {
+        val now = ZonedDateTime.of(2026, 12, 1, 14, 30, 0, 0, utc)
+        val allDay = CalendarEvent("feriado", "feriado", true, LocalDate.of(2026, 12, 1), null, null)
+        val r = remainingToday(listOf(timed("tarde", 17, 1), timed("ahora", 14, 1), timed("hecho", 9, 2), allDay), now)
+        assertEquals(listOf("feriado", "ahora", "tarde"), r.map { it.id })
+        assertEquals(true, isHappeningNow(timed("ahora", 14, 1), now))
+        assertEquals(false, isHappeningNow(timed("tarde", 17, 1), now))
+    }
+
+    @Test fun event_ending_exactly_now_is_finished() =
+        assertEquals(emptyList<CalendarEvent>(), remainingToday(listOf(timed("x", 13, 1)), ZonedDateTime.of(2026, 12, 1, 14, 0, 0, 0, utc)))
 }

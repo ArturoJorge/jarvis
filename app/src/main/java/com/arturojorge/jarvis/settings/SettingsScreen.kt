@@ -1,5 +1,9 @@
 package com.arturojorge.jarvis.settings
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
@@ -105,6 +109,20 @@ fun SettingsScreen(vm: SettingsViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
 
+        var limit by remember(s.dailyLimitHours) { mutableStateOf(s.dailyLimitHours.toString()) }
+        OutlinedTextField(
+            limit,
+            {
+                limit = it
+                it.toIntOrNull()?.takeIf { h -> h in 1..16 }
+                    ?.let { h -> scope.launch { vm.settings.update { c -> c.copy(dailyLimitHours = h) } } }
+            },
+            Modifier.fillMaxWidth(), label = { Text("Límite de horas por día") }, singleLine = true,
+            isError = limit.toIntOrNull()?.let { it in 1..16 } != true,
+            supportingText = { Text("La pestaña Semana marca los días que lo pasan (1 a 16 h)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+
         TimeRow("Aviso de la noche", s.notifyAt) { t ->
             app.appScope.launch { vm.settings.update { it.copy(notifyAt = t) }; scheduleEvening(context.applicationContext, t) }
         }
@@ -118,6 +136,8 @@ fun SettingsScreen(vm: SettingsViewModel) {
                 scope.launch { vm.settings.update { it.copy(morningMails = v) } }
             })
         }
+
+        ThemeRow(s.theme) { t -> scope.launch { vm.settings.update { it.copy(theme = t) } } }
 
         var model by remember(s.model) { mutableStateOf(s.model) }
         OutlinedTextField(
@@ -155,6 +175,47 @@ private fun TimeRow(label: String, value: LocalTime, onAccept: (LocalTime) -> Un
             dismissButton = { TextButton(onClick = { open = false }) { Text("Cancelar") } },
             title = { Text(label) },
             text = { TimePicker(state) },
+        )
+    }
+}
+
+private val THEME_LABELS = linkedMapOf(
+    ThemeChoice.AUTO to "Según la hora",
+    ThemeChoice.MANANA to "Mañana",
+    ThemeChoice.MEDIODIA to "Mediodía",
+    ThemeChoice.ATARDECER to "Atardecer",
+    ThemeChoice.NOCHE to "Noche",
+    ThemeChoice.SYSTEM to "Del sistema",
+)
+
+@Composable
+private fun ThemeRow(value: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Tema")
+        Text(THEME_LABELS.getValue(value))
+    }
+    if (open) {
+        // Material You existe desde Android 12.
+        val options = THEME_LABELS.keys.filter { it != ThemeChoice.SYSTEM || Build.VERSION.SDK_INT >= 31 }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Cerrar") } },
+            title = { Text("Tema") },
+            text = {
+                Column {
+                    options.forEach { t ->
+                        Row(
+                            Modifier.fillMaxWidth().selectable(selected = t == value, role = Role.RadioButton) { onPick(t); open = false }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = t == value, onClick = null)
+                            Text(THEME_LABELS.getValue(t), Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
         )
     }
 }

@@ -96,7 +96,7 @@ fun ChatInput(vm: ChatViewModel, voice: VoiceInput?, onMic: () -> Unit, onSent: 
             readOnly = listening, placeholder = { Text("Pregúntale a Jarvis") },
         )
         if (voice != null && voice.available) {
-            IconButton(onClick = onMic, enabled = !busy, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onMic, enabled = listening || !busy, modifier = Modifier.size(48.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_mic), contentDescription = if (listening) "Dejar de escuchar" else "Hablar",
                     tint = if (listening) MaterialTheme.colorScheme.primary else LocalContentColor.current,
@@ -105,7 +105,7 @@ fun ChatInput(vm: ChatViewModel, voice: VoiceInput?, onMic: () -> Unit, onSent: 
         }
         IconButton(
             onClick = { vm.send(input); input = ""; onSent() },
-            enabled = !busy && input.isNotBlank(),
+            enabled = !busy && !listening && input.isNotBlank(),
             modifier = Modifier.size(48.dp),
         ) {
             Icon(Icons.Default.Send, contentDescription = "Enviar")

@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import android.content.Intent
 import com.arturojorge.jarvis.ui.JarvisNav
-import com.arturojorge.jarvis.voice.isTalkIntent
+import com.arturojorge.jarvis.voice.shouldListenOnLaunch
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         // Tras una rotación el intent original sigue ahí: solo cuenta en un arranque nuevo.
         // El contador se restaura para seguir en sintonía con el último pedido atendido (rememberSaveable).
         if (savedInstanceState != null) talkRequests.value = savedInstanceState.getInt("talk")
-        else if (isTalkIntent(intent.action)) talkRequests.value++
+        else if (shouldListenOnLaunch(intent.action, intent.flags)) talkRequests.value++
         val settings = (application as JarvisApp).container.settingsStore.settings
         setContent {
             // Hasta leer Ajustes no se dibuja nada: así un tema fijo no arranca animándose desde el de la hora.
@@ -36,6 +36,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (isTalkIntent(intent.action)) talkRequests.value++
+        if (shouldListenOnLaunch(intent.action, intent.flags)) talkRequests.value++
     }
 }

@@ -7,6 +7,10 @@ const val ACTION_TALK = "com.arturojorge.jarvis.TALK"
 
 fun isTalkIntent(action: String?): Boolean = action == ACTION_TALK
 
+/** Un relanzamiento desde Recientes conserva la acción original: no debe volver a escuchar. */
+fun shouldListenOnLaunch(action: String?, flags: Int): Boolean =
+    isTalkIntent(action) && flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+
 /** Nivel 0..1 para animar el círculo a partir del RMS del reconocedor. */
 fun rmsToLevel(rmsDb: Float): Float = ((rmsDb + 2f) / 12f).coerceIn(0f, 1f)
 

@@ -11,6 +11,11 @@ import org.junit.Test
 
 class VoiceTest {
     @Test fun talk_intent() { assertTrue(isTalkIntent("com.arturojorge.jarvis.TALK")); assertFalse(isTalkIntent(Intent.ACTION_MAIN)); assertFalse(isTalkIntent(null)) }
+    @Test fun launch_listens_only_fresh_talk() {
+        assertTrue(shouldListenOnLaunch(ACTION_TALK, 0))
+        assertFalse(shouldListenOnLaunch(ACTION_TALK, Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY or Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertFalse(shouldListenOnLaunch(Intent.ACTION_MAIN, 0))
+    }
     @Test fun rms_level() { assertEquals(0f, rmsToLevel(-5f), 0f); assertEquals(0.5f, rmsToLevel(4f), 1e-6f); assertEquals(1f, rmsToLevel(20f), 0f) }
     @Test fun user_cancel_has_no_message() = assertNull(voiceErrorMessage(SpeechRecognizer.ERROR_CLIENT))
     @Test fun error_messages() {

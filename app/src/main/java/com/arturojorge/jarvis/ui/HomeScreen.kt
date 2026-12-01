@@ -43,10 +43,16 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     var expandedPref by rememberSaveable { mutableStateOf(false) }
     val items by chat.items.collectAsState()
     // La conversación vive en memoria: si Android cerró el proceso, no se abre un chat vacío.
-    val voice = rememberVoiceInput { text -> chat.send(text); expandedPref = true }
+    val busy by chat.busy.collectAsState()
+    val context = LocalContext.current
+    val busyMsg = "Jarvis está respondiendo. Intenta en un momento."
+    val voice = rememberVoiceInput { text ->
+        if (busy) Toast.makeText(context, busyMsg, Toast.LENGTH_SHORT).show()
+        else { chat.send(text); expandedPref = true }
+    }
+    LifecycleResumeEffect(voice) { onPauseOrDispose { if (voice.listening) voice.stop() } }
     // Con el micrófono abierto se ve el círculo aunque todavía no haya conversación.
     val expanded = expandedPref && (items.isNotEmpty() || voice.listening)
-    val context = LocalContext.current
     val micLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         if (granted) { voice.start(); expandedPref = true }
         else Toast.makeText(context, "Jarvis necesita el micrófono para escucharte.", Toast.LENGTH_SHORT).show()
@@ -66,14 +72,17 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     LaunchedEffect(talkRequests) {
         if (talkRequests > handledTalk) {
             handledTalk = talkRequests
-            if (!voice.listening) onMic()
+            when {
+                !voice.available -> Toast.makeText(context, "Este teléfono no tiene reconocimiento de voz.", Toast.LENGTH_SHORT).show()
+                busy -> Toast.makeText(context, busyMsg, Toast.LENGTH_SHORT).show()
+                !voice.listening -> onMic()
+            }
         }
     }
     voice.error?.let { msg ->
         LaunchedEffect(msg) { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show(); voice.clearError() }
     }
     val dayState by day.state.collectAsState()
-    val busy by chat.busy.collectAsState()
     val live by chat.live.collectAsState()
     val pulses by chat.pulses.collectAsState()
     BackHandler(enabled = expanded) { expandedPref = false }

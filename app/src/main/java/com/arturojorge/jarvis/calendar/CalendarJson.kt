@@ -20,21 +20,35 @@ import kotlinx.serialization.json.jsonPrimitive
 
 fun parseEvents(json: String, zone: ZoneId): List<CalendarEvent> {
     val items = Json.parseToJsonElement(json).jsonObject["items"]?.jsonArray ?: return emptyList()
-    return items.mapNotNull { it as? JsonObject }
-        .filter { it["status"]?.jsonPrimitive?.content != "cancelled" }
-        .mapNotNull { o ->
-            val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
-            val start = o["start"] as? JsonObject ?: return@mapNotNull null
-            val end = o["end"] as? JsonObject
-            val title = o["summary"]?.jsonPrimitive?.content ?: "(sin título)"
-            val startDate = start["date"]?.jsonPrimitive?.content
-            if (startDate != null) {
-                CalendarEvent(id, title, true, LocalDate.parse(startDate), null, null)
-            } else {
-                val s = zoned(start, zone) ?: return@mapNotNull null
-                CalendarEvent(id, title, false, s.toLocalDate(), s, end?.let { zoned(it, zone) })
-            }
-        }
+    return items.mapNotNull { (it as? JsonObject)?.let { o -> eventFrom(o, zone) } }
+}
+
+/** Un solo evento (respuesta de `GET events/{id}`); `null` si está cancelado o no se entiende. */
+fun parseEvent(json: String, zone: ZoneId): CalendarEvent? =
+    (Json.parseToJsonElement(json) as? JsonObject)?.let { eventFrom(it, zone) }
+
+private fun eventFrom(o: JsonObject, zone: ZoneId): CalendarEvent? {
+    if (o["status"]?.jsonPrimitive?.content == "cancelled") return null
+    val id = o["id"]?.jsonPrimitive?.content ?: return null
+    val start = o["start"] as? JsonObject ?: return null
+    val end = o["end"] as? JsonObject
+    val title = o["summary"]?.jsonPrimitive?.content ?: "(sin título)"
+    val seriesId = o["recurringEventId"]?.jsonPrimitive?.content
+    val startDate = start["date"]?.jsonPrimitive?.content
+    return if (startDate != null) {
+        CalendarEvent(id, title, true, LocalDate.parse(startDate), null, null, seriesId)
+    } else {
+        val s = zoned(start, zone) ?: return null
+        CalendarEvent(id, title, false, s.toLocalDate(), s, end?.let { zoned(it, zone) }, seriesId)
+    }
+}
+
+/** La serie maestra: su regla `RRULE:`, primer día y horario. `null` si no es recurrente. */
+fun parseSeries(json: String, zone: ZoneId): SeriesInfo? {
+    val o = Json.parseToJsonElement(json) as? JsonObject ?: return null
+    val rule = o["recurrence"]?.jsonArray?.map { it.jsonPrimitive.content }?.firstOrNull { it.startsWith("RRULE:") } ?: return null
+    val e = eventFrom(o, zone) ?: return null
+    return SeriesInfo(rule, e.date, e.allDay, e.start?.toLocalTime(), e.end?.toLocalTime(), e.title)
 }
 
 private fun zoned(o: JsonObject, zone: ZoneId): ZonedDateTime? =

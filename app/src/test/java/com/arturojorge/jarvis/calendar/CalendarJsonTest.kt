@@ -78,4 +78,35 @@ class CalendarJsonTest {
         assertEquals("America/Argentina/Buenos_Aires", o["start"]!!.jsonObject["timeZone"]!!.jsonPrimitive.content)
         assertEquals("RRULE:FREQ=WEEKLY;BYDAY=FR;UNTIL=20260626", o["recurrence"]!!.jsonArray.single().jsonPrimitive.content)
     }
+
+    @Test
+    fun instance_has_seriesId_and_single_event_has_none() {
+        val json = """{"items":[{"id":"a_1","recurringEventId":"abc","summary":"X","start":{"dateTime":"2026-12-03T12:00:00Z"}},
+            {"id":"b","summary":"Y","start":{"date":"2026-12-04"}}]}"""
+        val (a, b) = parseEvents(json, zone)
+        assertEquals("abc", a.seriesId)
+        assertNull(b.seriesId)
+    }
+
+    @Test
+    fun parseEvent_single() {
+        val e = parseEvent("""{"id":"a","recurringEventId":"abc","summary":"X","start":{"date":"2026-12-04"}}""", zone)!!
+        assertEquals("a", e.id)
+        assertEquals("abc", e.seriesId)
+        assertNull(parseEvent("""{"id":"a","status":"cancelled","start":{"date":"2026-12-04"}}""", zone))
+    }
+
+    @Test
+    fun parseSeries_master() {
+        val json = """{"id":"abc","summary":"Gym","recurrence":["EXDATE:20261201","RRULE:FREQ=WEEKLY;BYDAY=MO"],
+            "start":{"dateTime":"2026-12-07T12:00:00Z"},"end":{"dateTime":"2026-12-07T13:30:00Z"}}"""
+        val s = parseSeries(json, zone)!!
+        assertEquals("RRULE:FREQ=WEEKLY;BYDAY=MO", s.rule)
+        assertEquals(LocalDate.of(2026, 12, 7), s.firstDate)
+        assertEquals(false, s.allDay)
+        assertEquals(LocalTime.of(9, 0), s.start)
+        assertEquals(LocalTime.of(10, 30), s.end)
+        assertEquals("Gym", s.title)
+        assertNull(parseSeries("""{"id":"x","summary":"Y","start":{"date":"2026-12-04"}}""", zone))
+    }
 }

@@ -10,4 +10,5 @@ data class CalendarEvent(
     val date: LocalDate,
     val start: ZonedDateTime?,
     val end: ZonedDateTime?,
+    val seriesId: String? = null,
 )

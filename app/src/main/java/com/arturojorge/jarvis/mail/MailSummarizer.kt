@@ -9,6 +9,10 @@ import com.anthropic.models.messages.StopReason
 import com.arturojorge.jarvis.claude.ClaudeRefusalException
 import com.arturojorge.jarvis.claude.MailSummaryIncompleteException
 import com.arturojorge.jarvis.claude.MissingApiKeyException
+import com.arturojorge.jarvis.claude.UsageKind
+import com.arturojorge.jarvis.claude.UsageRecorder
+import com.arturojorge.jarvis.claude.rethrowFatal
+import com.arturojorge.jarvis.claude.tokensOf
 import com.arturojorge.jarvis.settings.SettingsStore
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -86,11 +90,15 @@ fun buildMailParams(model: String, mails: List<MailItem>, rules: List<String>): 
 class MailSummarizer(
     private val clientFactory: suspend () -> AnthropicClient?,
     private val settings: SettingsStore,
+    private val recorder: UsageRecorder = UsageRecorder { _, _, _ -> },
 ) {
     suspend fun summarize(mails: List<MailItem>, rules: List<String>): MailSummary = withContext(Dispatchers.IO) {
         val client = clientFactory() ?: throw MissingApiKeyException()
         try {
-            val response = client.messages().create(buildMailParams(settings.settings.first().model, mails, rules))
+            val model = settings.settings.first().model
+            val response = client.messages().create(buildMailParams(model, mails, rules))
+            // Se registra antes de revisar stopReason: esa respuesta también se pagó.
+            try { recorder.record(UsageKind.MAILS, model, tokensOf(response.usage())) } catch (e: Throwable) { e.rethrowFatal() }
             when (response.stopReason().orElse(null)) {
                 StopReason.REFUSAL -> throw ClaudeRefusalException()
                 StopReason.MAX_TOKENS -> throw MailSummaryIncompleteException()

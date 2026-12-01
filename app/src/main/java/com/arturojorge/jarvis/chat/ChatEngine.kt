@@ -11,6 +11,9 @@ import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.ToolResultBlockParam
 import com.arturojorge.jarvis.claude.MissingApiKeyException
+import com.arturojorge.jarvis.claude.UsageKind
+import com.arturojorge.jarvis.claude.UsageRecorder
+import com.arturojorge.jarvis.claude.tokensOf
 import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.settings.SettingsStore
@@ -44,6 +47,7 @@ open class ChatEngine(
     private val tools: ChatTools,
     private val settings: SettingsStore,
     private val clock: () -> ZonedDateTime,
+    private val recorder: UsageRecorder = UsageRecorder { _, _, _ -> },
 ) {
     open suspend fun send(history: List<MessageParam>, userText: String): ChatTurn {
         val client = withContext(Dispatchers.IO) { clientFactory() } ?: throw MissingApiKeyException()
@@ -62,6 +66,7 @@ open class ChatEngine(
                     .apply { tools.definitions.forEach { addTool(it) } }
                     .build()
                 val response = withContext(Dispatchers.IO) { client.messages().create(params) }
+                try { recorder.record(UsageKind.CHAT, model, tokensOf(response.usage())) } catch (e: Throwable) { e.rethrowFatal() }
                 val stop = response.stopReason().orElse(null)
                 response.content().forEach { b -> b.text().ifPresent { if (it.text().isNotBlank()) items += ChatItem.Assistant(it.text()) } }
                 val toolUses = response.content().mapNotNull { it.toolUse().orElse(null) }

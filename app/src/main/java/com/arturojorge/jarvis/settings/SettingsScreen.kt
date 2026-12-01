@@ -43,10 +43,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.arturojorge.jarvis.JarvisApp
+import com.arturojorge.jarvis.claude.usageLines
 import com.arturojorge.jarvis.google.AuthResult
 import com.arturojorge.jarvis.notify.scheduleEvening
 import com.arturojorge.jarvis.notify.scheduleMorning
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -63,6 +65,7 @@ fun SettingsScreen(vm: SettingsViewModel) {
     val app = (context.applicationContext as JarvisApp).container
     val s by vm.settings.settings.collectAsState(Settings())
     val rules by vm.rules.rules.collectAsState(emptyList())
+    val usage by vm.usage.usage.collectAsState(null)
     var key by remember { mutableStateOf("") }
     var keyStatus by remember { mutableStateOf("") }
     var googleStatus by remember { mutableStateOf("") }
@@ -152,6 +155,10 @@ fun SettingsScreen(vm: SettingsViewModel) {
             },
             Modifier.fillMaxWidth(), label = { Text("Modelo") }, singleLine = true,
         )
+
+        val lines = usageLines(usage, YearMonth.now())
+        Text(lines?.first ?: "Este mes: sin uso")
+        lines?.let { Text(it.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
         Text("Reglas de urgencia")
         rules.forEach { r ->

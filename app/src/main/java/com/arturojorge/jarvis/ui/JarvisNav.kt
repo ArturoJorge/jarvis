@@ -105,7 +105,7 @@ fun JarvisNav() {
             }
             composable("settings") {
                 val vm: SettingsViewModel = viewModel(factory = viewModelFactory {
-                    initializer { SettingsViewModel(c.settingsStore, c.urgencyRulesStore, c.apiKeyStore, c.googleAuth) }
+                    initializer { SettingsViewModel(c.settingsStore, c.urgencyRulesStore, c.apiKeyStore, c.googleAuth, c.usageStore) }
                 })
                 SettingsScreen(vm)
             }

@@ -6,6 +6,15 @@ import kotlinx.serialization.Serializable
 
 enum class UsageKind { CHAT, MAILS }
 
+fun interface UsageRecorder { suspend fun record(kind: UsageKind, model: String, t: Tokens) }
+
+fun tokensOf(u: com.anthropic.models.messages.Usage) = Tokens(
+    u.inputTokens(),
+    u.outputTokens(),
+    u.cacheReadInputTokens().orElse(0L),
+    u.cacheCreationInputTokens().orElse(0L),
+)
+
 @Serializable
 data class Tokens(val input: Long = 0, val output: Long = 0, val cacheRead: Long = 0, val cacheWrite: Long = 0) {
     val total: Long get() = input + output + cacheRead + cacheWrite

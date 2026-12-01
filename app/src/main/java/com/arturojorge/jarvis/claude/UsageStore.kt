@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class UsageStore(private val dataStore: DataStore<Preferences>) {
+class UsageStore(private val dataStore: DataStore<Preferences>) : UsageRecorder {
     private val key = stringPreferencesKey("month")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -20,7 +20,9 @@ class UsageStore(private val dataStore: DataStore<Preferences>) {
     val usage: Flow<MonthUsage?> = dataStore.data.map(::decode)
 
     // Dentro de edit para que dos registros simultáneos no se pisen.
-    suspend fun record(kind: UsageKind, model: String, t: Tokens, month: YearMonth = YearMonth.now()) {
+    override suspend fun record(kind: UsageKind, model: String, t: Tokens) = record(kind, model, t, YearMonth.now())
+
+    suspend fun record(kind: UsageKind, model: String, t: Tokens, month: YearMonth) {
         dataStore.edit { it[key] = json.encodeToString(addUsage(decode(it), kind, model, t, month)) }
     }
 }

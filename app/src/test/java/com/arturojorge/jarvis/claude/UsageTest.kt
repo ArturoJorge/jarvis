@@ -58,3 +58,23 @@ class UsageTest {
         assertEquals(0.60, u.costUsd, 1e-9)
     }
 }
+
+class TokensOfTest {
+    // El builder del SDK exige estos campos aunque Jarvis no los use.
+    private fun base() = com.anthropic.models.messages.Usage.builder().inputTokens(10L).outputTokens(5L)
+        .cacheCreation(null as com.anthropic.models.messages.CacheCreation?)
+        .inferenceGeo(null as String?).serverToolUse(null as com.anthropic.models.messages.ServerToolUsage?)
+        .serviceTier(null as com.anthropic.models.messages.Usage.ServiceTier?)
+        .outputTokensDetails(null as com.anthropic.models.messages.OutputTokensDetails?)
+        .speed(null as com.anthropic.models.messages.Usage.Speed?)
+
+    @Test fun without_cache_fields_are_zero() {
+        val u = base().cacheReadInputTokens(null as Long?).cacheCreationInputTokens(null as Long?).build()
+        assertEquals(Tokens(10, 5, 0, 0), tokensOf(u))
+    }
+
+    @Test fun with_cache_fields() {
+        val u = base().cacheReadInputTokens(7L).cacheCreationInputTokens(3L).build()
+        assertEquals(Tokens(10, 5, 7, 3), tokensOf(u))
+    }
+}

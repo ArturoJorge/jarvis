@@ -84,7 +84,7 @@ fun JarvisNav() {
             }
             composable("mails") {
                 val vm: MailsViewModel = viewModel(factory = viewModelFactory {
-                    initializer { MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore) { ZonedDateTime.now() } }
+                    initializer { MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore, c.gmailRepository::unreadIds) { ZonedDateTime.now() } }
                 })
                 MailsScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }

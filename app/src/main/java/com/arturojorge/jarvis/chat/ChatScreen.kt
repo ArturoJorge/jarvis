@@ -1,6 +1,10 @@
 package com.arturojorge.jarvis.chat
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.res.painterResource
+import com.arturojorge.jarvis.R
+import com.arturojorge.jarvis.voice.VoiceInput
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,13 +84,25 @@ fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-/** Caja fija abajo del inicio. Deja lugar a la derecha para el micrófono (más adelante). */
+/** Caja fija abajo del inicio, con micrófono si [voice] está disponible. */
 @Composable
-fun ChatInput(vm: ChatViewModel, onSent: () -> Unit) {
+fun ChatInput(vm: ChatViewModel, voice: VoiceInput?, onMic: () -> Unit, onSent: () -> Unit) {
     val busy by vm.busy.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
+    val listening = voice?.listening == true
     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Pregúntale a Jarvis") })
+        OutlinedTextField(
+            if (listening) voice.partial else input, { input = it }, Modifier.weight(1f),
+            readOnly = listening, placeholder = { Text("Pregúntale a Jarvis") },
+        )
+        if (voice != null && voice.available) {
+            IconButton(onClick = onMic, enabled = !busy, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_mic), contentDescription = if (listening) "Dejar de escuchar" else "Hablar",
+                    tint = if (listening) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
+        }
         IconButton(
             onClick = { vm.send(input); input = ""; onSent() },
             enabled = !busy && input.isNotBlank(),

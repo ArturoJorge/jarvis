@@ -6,6 +6,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.os.Build
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.arturojorge.jarvis.voice.rememberVoiceInput
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -38,7 +43,27 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     var expandedPref by rememberSaveable { mutableStateOf(false) }
     val items by chat.items.collectAsState()
     // La conversación vive en memoria: si Android cerró el proceso, no se abre un chat vacío.
-    val expanded = expandedPref && items.isNotEmpty()
+    val voice = rememberVoiceInput { text -> chat.send(text); expandedPref = true }
+    // Con el micrófono abierto se ve el círculo aunque todavía no haya conversación.
+    val expanded = expandedPref && (items.isNotEmpty() || voice.listening)
+    val context = LocalContext.current
+    val micLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        if (granted) voice.start()
+        else Toast.makeText(context, "Jarvis necesita el micrófono para escucharte.", Toast.LENGTH_SHORT).show()
+    }
+    // Rutina compartida del micrófono (el atajo de la app la reutiliza).
+    fun onMic() {
+        when {
+            voice.listening -> voice.stop()
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> {
+                voice.start(); expandedPref = true
+            }
+            else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    voice.error?.let { msg ->
+        LaunchedEffect(msg) { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show(); voice.clearError() }
+    }
     val dayState by day.state.collectAsState()
     val busy by chat.busy.collectAsState()
     val live by chat.live.collectAsState()
@@ -51,7 +76,7 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     Column(Modifier.fillMaxSize()) {
         if (expanded) {
-            JarvisOrb(orbState(busy, live), pulses, Modifier.fillMaxWidth().height(96.dp).padding(vertical = 8.dp))
+            JarvisOrb(orbState(busy, live, voice.listening), pulses, Modifier.fillMaxWidth().height(96.dp).padding(vertical = 8.dp), level = voice.level)
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(dayState.summaryLine().orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { expandedPref = false }) { Text("Cerrar") }
@@ -63,6 +88,6 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
                 TextButton(onClick = { expandedPref = true }, Modifier.padding(horizontal = 8.dp)) { Text("Seguir la conversación") }
             }
         }
-        ChatInput(chat) { expandedPref = true }
+        ChatInput(chat, voice, onMic = ::onMic) { expandedPref = true }
     }
 }

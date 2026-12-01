@@ -6,12 +6,11 @@ Todo corre en el teléfono: **no hay servidor**. Es un proyecto personal y de po
 
 ## Qué hace
 
-Cuatro pestañas y un aviso:
+Tres pestañas, el chat dentro de Inicio y dos avisos:
 
 | Pestaña | Qué muestra |
 |---|---|
-| **Mañana** | Primer evento de mañana, hora de alarma sugerida (inicio − tiempo de preparación) y botón "Poner alarma a las HH:MM" que abre el reloj de Android con la hora cargada. Lista el resto del día. |
-| **Chat** | Conversación con Claude para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos, sueltos o semanales ("inglés lunes y miércoles de 18 a 19:30 hasta fin de junio"). También crea entregas en Google Tasks ("el jueves entrego el TP de Álgebra"). Los eventos se crean **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
+| **Inicio** | De día, **Hoy**: lo que te queda (el evento en curso marcado "ahora"). Desde las 17:00, **Mañana**: horas ocupadas, alarma sugerida (primer evento − tiempo de preparación) con "Poner alarma", que abre el reloj de Android, y los eventos. Abajo, **"Pregúntale a Jarvis"**: el chat con Claude se expande sobre la misma pantalla. Sirve para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos, sueltos o semanales ("inglés lunes y miércoles de 18 a 19:30 hasta fin de junio"), y entregas en Google Tasks ("el jueves entrego el TP de Álgebra"). Todo se crea **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
 | **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude, con los urgentes marcados y el motivo. Se reutiliza el resumen del día ("Resumen de las HH:MM"); **Actualizar** genera uno nuevo. Al tocar un mail se abre en Gmail. |
 | **Semana** | Barras con las horas ocupadas de cada día; al tocar un día aparecen sus eventos. Debajo, **Entregas de la semana** (Google Tasks): pendientes hasta el domingo, con las atrasadas marcadas; tocar una la marca como completada. |
 

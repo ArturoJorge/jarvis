@@ -1,5 +1,7 @@
 package com.arturojorge.jarvis.tomorrow
 
+import com.arturojorge.jarvis.notify.todayWindow
+import com.arturojorge.jarvis.week.hoursPerDay
 import android.app.PendingIntent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,7 +21,14 @@ import kotlinx.coroutines.launch
 
 sealed interface TomorrowUiState {
     data object Loading : TomorrowUiState
-    data class Ready(val window: DayWindow, val suggestion: AlarmSuggestion, val events: List<CalendarEvent>) : TomorrowUiState
+    /** [suggestion] solo existe en modo Mañana; [busyHours] son las horas ocupadas del día mostrado. */
+    data class Ready(
+        val mode: HomeMode,
+        val window: DayWindow,
+        val suggestion: AlarmSuggestion?,
+        val events: List<CalendarEvent>,
+        val busyHours: Double,
+    ) : TomorrowUiState
     data class NeedsGoogle(val consent: PendingIntent?) : TomorrowUiState
     data class Error(val message: String) : TomorrowUiState
 }
@@ -45,9 +54,17 @@ class TomorrowViewModel(
         job = viewModelScope.launch {
             _state.value = try {
                 val s = settings.settings.first()
-                val w = tomorrowWindow(clock(), s.dayStart)
-                val events = calendar.listEvents(w.from, w.to)
-                TomorrowUiState.Ready(w, suggestAlarm(events, w, Duration.ofMinutes(s.prepMinutes.toLong())), events)
+                val now = clock()
+                val mode = homeMode(now.toLocalTime(), s.dayStart)
+                val w = if (mode == HomeMode.TODAY) todayWindow(now, s.dayStart) else tomorrowWindow(now, s.dayStart)
+                // Google devuelve lo que toca la ventana (de dayStart a dayStart): un día completo de otra fecha no es de este día.
+                val events = calendar.listEvents(w.from, w.to).filter { !it.allDay || it.date == w.day }
+                val busy = hoursPerDay(events, w.day, now.zone).getValue(w.day)
+                when (mode) {
+                    HomeMode.TODAY -> TomorrowUiState.Ready(mode, w, null, remainingToday(events, now), busy)
+                    HomeMode.TOMORROW ->
+                        TomorrowUiState.Ready(mode, w, suggestAlarm(events, w, Duration.ofMinutes(s.prepMinutes.toLong())), events, busy)
+                }
             } catch (e: AuthRequiredException) {
                 TomorrowUiState.NeedsGoogle(e.consent)
             } catch (e: Throwable) {

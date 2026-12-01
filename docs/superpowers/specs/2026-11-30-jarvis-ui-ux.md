@@ -142,7 +142,8 @@ Implementación prevista: `Canvas`, igual que la línea del día. Sin librería 
 ## Etapas de implementación
 
 1. **Temas por hora y tipografía** — hecho (rama `ux`): `ui/theme` (periodos, paletas, contraste), `JarvisTheme`, Ajustes → Tema (Según la hora · Mañana · Mediodía · Atardecer · Noche · Del sistema en Android 12+).
-2. Navegación de 3 pestañas, chat dentro de Mañana, inicio Hoy/Mañana y línea del día (requiere streaming).
+2a. **Estructura** — hecho (rama `ux`): barra **Inicio · Mails · Semana** (sin pestaña Chat). Inicio muestra *Hoy* (desde el inicio del día hasta las 17:00: "Te quedan N eventos", eventos que no terminaron, el actual marcado "ahora", sin alarma) o *Mañana* (desde las 17:00: "Mañana tienes X h ocupadas", alarma sugerida y eventos). Caja "Pregúntale a Jarvis" fija abajo; al enviar, la conversación se expande sobre Inicio con una línea de resumen del día y "Cerrar" (o Atrás); "Seguir la conversación" la reabre. Toda conversación se expande (la respuesta en línea para preguntas cortas queda para 2b).
+2b. Línea del día y streaming del chat.
 3. Mails con tarjetas para los urgentes.
 4. Semana: mapa de ocupación y límite por día, con las entregas.
 

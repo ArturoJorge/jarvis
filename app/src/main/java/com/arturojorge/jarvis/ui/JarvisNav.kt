@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,21 +25,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arturojorge.jarvis.JarvisApp
-import com.arturojorge.jarvis.chat.ChatScreen
 import com.arturojorge.jarvis.chat.ChatViewModel
 import com.arturojorge.jarvis.mail.MailsScreen
 import com.arturojorge.jarvis.mail.MailsViewModel
 import com.arturojorge.jarvis.settings.SettingsScreen
 import com.arturojorge.jarvis.settings.SettingsViewModel
-import com.arturojorge.jarvis.tomorrow.TomorrowScreen
 import com.arturojorge.jarvis.tomorrow.TomorrowViewModel
 import com.arturojorge.jarvis.week.WeekScreen
 import com.arturojorge.jarvis.week.WeekViewModel
 import java.time.ZonedDateTime
 
-private val tabs = listOf("tomorrow" to "Mañana", "chat" to "Chat", "mails" to "Mails", "week" to "Semana")
+private val tabs = listOf("tomorrow" to "Inicio", "mails" to "Mails", "week" to "Semana")
 private val tabIcons = mapOf(
-    "tomorrow" to Icons.Default.Home, "chat" to Icons.Default.Send,
+    "tomorrow" to Icons.Default.Home,
     "mails" to Icons.Default.Email, "week" to Icons.Default.DateRange,
 )
 
@@ -74,19 +71,16 @@ fun JarvisNav() {
                 val vm: TomorrowViewModel = viewModel(factory = viewModelFactory {
                     initializer { TomorrowViewModel(c.calendarRepository, c.settingsStore) { ZonedDateTime.now() } }
                 })
-                TomorrowScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
+                val chat: ChatViewModel = viewModel(factory = viewModelFactory {
+                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.tasksRepository, c.urgencyRulesStore) }
+                })
+                HomeScreen(vm, chat) { nav.navigate("settings") { launchSingleTop = true } }
             }
             composable("settings") {
                 val vm: SettingsViewModel = viewModel(factory = viewModelFactory {
                     initializer { SettingsViewModel(c.settingsStore, c.urgencyRulesStore, c.apiKeyStore, c.googleAuth) }
                 })
                 SettingsScreen(vm)
-            }
-            composable("chat") {
-                val vm: ChatViewModel = viewModel(factory = viewModelFactory {
-                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.tasksRepository, c.urgencyRulesStore) }
-                })
-                ChatScreen(vm)
             }
             composable("mails") {
                 val vm: MailsViewModel = viewModel(factory = viewModelFactory {

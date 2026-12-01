@@ -47,8 +47,8 @@ Es también un **proyecto de portafolio** y una forma de **aprender Kotlin**. El
 - Backend o servidor de cualquier tipo.
 - Varios usuarios, cuentas propias de la app o publicación en Play Store.
 - Enviar, responder o borrar mails (Gmail es solo lectura).
-- **Planeado para v2**: eventos repetidos, y **Google Tasks** (crear tareas con fecha de entrega para trabajos y marcarlas como completadas). El diseño de v1 no debe impedirlo: la herramienta de propuesta y la tarjeta de confirmación tienen que poder recibir más tipos después.
-- **Planeado para después: mails urgentes en el aviso de la mañana** (decidido por el usuario). El aviso de la mañana genera el resumen de mails con Claude para incluir los urgentes. **Ese resumen se guarda y es el del día**: la pestaña Mails lo muestra sin volver a llamar a la API. Solo se genera uno nuevo si el usuario lo pide (botón **Actualizar**). Así hay **una sola llamada a la API por día** salvo pedido explícito. Esto implica guardar el resumen de forma persistente (no solo en memoria, porque el aviso corre con la app cerrada) junto con la fecha y hora en que se generó, y mostrar esa hora en la pestaña Mails ("Resumen de las 06:00").
+- **Planeado para v2**: eventos repetidos (**implementado en la rama `v2`**: semanales con fecha de fin), y **Google Tasks** (**implementado en la rama `v2`**: entregas de la semana; crear tareas con fecha de entrega para trabajos y marcarlas como completadas). El diseño de v1 no debe impedirlo: la herramienta de propuesta y la tarjeta de confirmación tienen que poder recibir más tipos después.
+- **Implementado en v2 (rama `v2`): mails urgentes en el aviso de la mañana** (decidido por el usuario). El aviso de la mañana genera el resumen de mails con Claude para incluir los urgentes. **Ese resumen se guarda y es el del día**: la pestaña Mails lo muestra sin volver a llamar a la API. Solo se genera uno nuevo si el usuario lo pide (botón **Actualizar**). Así hay **una sola llamada a la API por día** salvo pedido explícito. Esto implica guardar el resumen de forma persistente (no solo en memoria, porque el aviso corre con la app cerrada) junto con la fecha y hora en que se generó, y mostrar esa hora en la pestaña Mails ("Resumen de las 06:00"). **Es opcional** (decidido por el usuario): un interruptor en Ajustes permite apagarlo; apagado, el aviso de la mañana sale solo con la agenda y no llama a la API, así la app sigue sirviendo para la agenda y la alarma aunque la cuenta de la API se quede sin saldo.
 - Estimar el tiempo de traslado según la ubicación del evento (posible v2).
 - Entrada por voz (posible v2).
 - Editar o borrar eventos existentes desde el chat (posible v2).
@@ -138,3 +138,54 @@ Están también en `CLAUDE.md`, en la raíz del repo.
 - `minSdk`, nombre del paquete e ícono.
 - Estrategia de tests. Como mínimo: tests unitarios del cálculo de la alarma (sin eventos, solo eventos de día completo, evento justo después de medianoche, cambio de zona horaria) y del mapeo de la propuesta de evento.
 - Qué calendarios se leen si el usuario tiene varios (por defecto, el principal).
+
+## Estado de implementación (v1 — 2026-11-30)
+
+v1 está implementada en la rama `main` (commit `ee9ec99`, igual a `v1`) y publicada en https://github.com/ArturoJorge/jarvis. 11 commits, 86 tests unitarios JVM en verde, `assembleDebug` OK. Plan seguido: `docs/superpowers/plans/2026-11-30-jarvis-android-v1.md`.
+
+### Qué hay implementado
+
+| Objetivo | Implementación | Verificado en el teléfono |
+|---|---|---|
+| 1–2. Chat → calendario y consultas | Pestaña **Chat**. Claude con tool use manual (máx. 6 vueltas) y herramientas `list_events`, `propose_event` y `save_mail_preference` (`strict`). La tarjeta de propuesta tiene **Confirmar / Editar / Descartar**; Editar abre un formulario en la tarjeta sin llamar a Claude. **Solo Confirmar crea el evento** (estado `SAVING` contra el doble toque). Eventos sueltos con hora (1 h por defecto) o de día completo; los repetidos se rechazan con explicación. El system prompt incluye la fecha con día de la semana ("Hoy es lunes 30 de noviembre de 2026, HH:mm"), ISO y zona. La conversación se mantiene al cambiar de pestaña (solo en memoria). | **No de punta a punta**: la cuenta de la API no tenía crédito. Se verificó que el pedido llega a la API (respondió "credit balance is too low"). |
+| 3. Pantalla "Mañana" | Encabezado "Mañana · Mar 1/12". Primer evento, alarma sugerida = primer evento con hora − preparación, resto del día y botón **"Poner alarma a las HH:MM"** (abre el reloj con `ACTION_SET_ALARM`). Se recalcula al cambiar Ajustes y al volver a la pantalla. | Sí |
+| 4. Aviso de la noche | Notificación a la hora configurada (por defecto 20:00) con el primer evento de mañana y la alarma sugerida; "Reconecta Google…" si venció el permiso. | Sí, con la app cerrada |
+| 4b. Aviso de la mañana | A la hora de inicio del día (por defecto 06:00): "Hoy: N eventos" y la lista (día completo primero). Sin Claude. | Sí, con la app cerrada |
+| 5. Pantalla "Mails" | Bandeja de entrada de las últimas 24 h (máx. 50 más recientes, solo lectura). Claude devuelve un resumen general y, por mail, resumen corto, urgente y motivo. Urgentes primero; los que Claude omite van en "Sin clasificar"; tocar abre Gmail. Bandeja vacía → sin llamar a Claude. Resumen reutilizado 30 min en memoria; **Actualizar** lo fuerza. | Parcial: lee Gmail y no se cierra; el resumen requiere crédito. |
+| 5b. Reglas de urgencia | Desde el chat ("los mails de X son urgentes") con "Guardé: …" y **Deshacer**; si ya existía responde "Esa regla ya existía.". Se ven y borran en Ajustes y entran al prompt del resumen. | Sí (Ajustes) |
+| 6. Pantalla "Semana" | Barras de lunes a domingo dibujadas con Compose (sin librería de gráficos), total "Total: 23,5 h", día más cargado resaltado. **Tocar un día** muestra sus eventos debajo ("Todo el día · …" / "09:00–10:00 …"); hoy elegido por defecto. Áreas táctiles ≥ 48 dp. | Sí |
+| 7. Ajustes | Clave de Claude (cifrada, teclado de contraseña), Conectar Google, preparación (min), **Aviso de la noche** e **Inicio del día y aviso de la mañana** con selector de hora Material 3, modelo (`claude-haiku-5-5` por defecto) y reglas de urgencia. | Sí |
+| 8. README | Qué hace, arquitectura, decisiones técnicas, límites, hoja de ruta y guía de credenciales (incluye `keytool` para el SHA-1). | Faltan las capturas en `docs/screenshots/` |
+
+### Arquitectura implementada
+
+Un módulo `app`, paquetes por funcionalidad en `com.arturojorge.jarvis`: `calendar` (modelo, JSON y repositorio REST de Calendar), `chat` (motor de tool use, herramientas, propuesta, pantalla y ViewModel), `claude` (cliente y mapeo de errores a mensajes), `google` (autorización con `AuthorizationClient` y helper HTTP compartido), `mail` (Gmail, resumen, pantalla), `notify` (alarmas, receptores, workers y notificaciones), `settings` (DataStore, clave cifrada, reglas, pantalla), `tomorrow`, `week` y `ui` (navegación). Dependencias inyectadas a mano con `AppContainer` (sin Hilt). La lógica de dominio son funciones puras con tests.
+
+### Decisiones técnicas tomadas durante la implementación
+
+- **Modelo**: `claude-haiku-5-5` con esfuerzo `MEDIUM` en chat y resumen (decisión del usuario), `max_tokens` 16000 porque el razonamiento adaptativo cuenta para el límite. Sin `fallbacks` del servidor (el SDK de Java solo los expone en la API beta).
+- **Resumen de mails con esquema JSON escrito a mano** (structured outputs) y parseo con kotlinx.serialization: la generación del esquema por reflexión del SDK (`outputConfig(Class)`, librería victools) **cerraba la app en Android** (`NoSuchMethodError: Method.getAnnotatedReturnType`).
+- **Avisos con alarmas exactas** (`AlarmManager.setExactAndAllowWhileIdle` + `USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` solo hasta API 32): con WorkManager los avisos no llegaban hasta reabrir la app, porque Samsung congela el proceso. Un `AlarmReceiver` (no exportado) encola el worker como trabajo expedito y reprograma el día siguiente; un `BootReceiver` (exportado, solo acciones del sistema) reprograma al reiniciar o cambiar la hora o la zona.
+- **Errores**: todos los ViewModels y el motor del chat relanzan `CancellationException` y `VirtualMachineError` y convierten cualquier otro error (incluidos los `Error` de librerías) en un mensaje. Mensajes específicos para: falta de clave, clave inválida, falta de crédito, Claude saturado, rechazo, resumen incompleto, sin conexión, error HTTP de Google y fallo de autorización de Google. Las pantallas sin Claude usan "Algo salió mal. Intenta de nuevo.".
+- **Seguridad**: clave cifrada con AES-GCM del Android Keystore; DataStore con manejador de corrupción; `allowBackup=false`; `PendingIntent` inmutables; sin logs de claves ni contenido.
+- **Red**: Calendar y Gmail por REST con OkHttp y un helper compartido (401 → reconectar; otros códigos → `GoogleHttpException`). La conexión con Claude se abre y cierra fuera del hilo principal.
+
+### Pendiente o conocido
+
+- Verificar en el teléfono el chat y el resumen de mails cuando la cuenta de la API tenga crédito.
+- Agregar capturas al README.
+- Menores aceptados: en "Mañana" un error de configuración de Google todavía sugiere "Revisa tu conexión"; si Android cancela un aviso mientras lee los Ajustes podría salir uno con los valores por defecto; los eventos de día completo de varios días se cuentan solo en su primer día; el enlace a Gmail usa la cuenta `/u/0/`; la metadata de Gmail se pide de a un mail por vez.
+- Planeado (ver "No objetivos"): tiempo de traslado. (Mails urgentes en el aviso, eventos repetidos semanales y Google Tasks ya están en v2, ver abajo.)
+
+## Estado de implementación (v2 — en curso, rama `v2`)
+
+Diseño: `2026-11-30-morning-mails-design.md`. Plan: `docs/superpowers/plans/2026-11-30-morning-mails.md`.
+
+| Feature | Implementación | Verificado en el teléfono |
+|---|---|---|
+| Mails urgentes en el aviso de la mañana | Interruptor "Mails urgentes en el aviso de la mañana" en Ajustes (encendido por defecto). Con interruptor y clave, el aviso pide los mails de las últimas 24 h, los resume con Claude y agrega "· N mails urgentes" al título y hasta 3 líneas "Urgente: remitente · resumen" (+ "y N más"). Si Gmail o Claude fallan o tardan más de 60 s, la agenda sale igual con "No pude resumir tus mails". Apagado o sin clave: no llama a Gmail ni a Claude. | Pendiente |
+| Resumen del día guardado | `DailySummaryStore` guarda el resumen como JSON en un DataStore propio (`mail_summary`); un JSON corrupto o con fecha inválida cuenta como "sin resumen". La pestaña Mails muestra el de hoy con "Resumen de las HH:MM" sin llamar a la API; si no hay de hoy, lo genera. **Actualizar** genera y guarda uno nuevo. Reemplaza la caché de 30 min en memoria de v1. | Pendiente |
+| Eventos repetidos | `propose_event` acepta `dias` y `hasta`: series semanales en uno o varios días, con fecha de fin obligatoria (Claude pregunta si falta). La serie arranca en el primer día elegido y se crea como un solo evento con `RRULE` (UNTIL en UTC que cubre el último día). Tarjeta "Todos los lunes y miércoles · 18:00–19:30 · Del lun 2/3 al lun 29/6"; Editar suma "Se repite", chips de días y "Hasta". Diseño: `2026-11-30-recurring-events-design.md`. | Pendiente (requiere saldo en la API) |
+| Google Tasks | Sección **Entregas de la semana** en Semana: pendientes de la lista `@default` con fecha hasta el domingo (atrasadas primero, marcadas); tocar la fila la completa (si falla vuelve con "No se pudo completar la tarea"); si Tasks falla, el gráfico se ve igual. Creación por chat con `propose_task` y la misma tarjeta (tipo `TaskProposal`). Scope `tasks` (pide reconectar Google una vez; hay que habilitar la Tasks API en Cloud). Diseño: `2026-11-30-google-tasks-design.md`. | Pendiente |
+
+Conocido: si el aviso y la pestaña generan el resumen al mismo tiempo se paga una llamada de más (sin corrupción). El aviso puede mostrar remitentes y resúmenes en la pantalla bloqueada según el ajuste de contenido sensible del teléfono.

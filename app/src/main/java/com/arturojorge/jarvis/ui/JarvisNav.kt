@@ -84,19 +84,19 @@ fun JarvisNav() {
             }
             composable("chat") {
                 val vm: ChatViewModel = viewModel(factory = viewModelFactory {
-                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.urgencyRulesStore) }
+                    initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.tasksRepository, c.urgencyRulesStore) }
                 })
                 ChatScreen(vm)
             }
             composable("mails") {
                 val vm: MailsViewModel = viewModel(factory = viewModelFactory {
-                    initializer { MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore) { ZonedDateTime.now() } }
+                    initializer { MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore) { ZonedDateTime.now() } }
                 })
                 MailsScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }
             composable("week") {
                 val vm: WeekViewModel = viewModel(factory = viewModelFactory {
-                    initializer { WeekViewModel(c.calendarRepository) { ZonedDateTime.now() } }
+                    initializer { WeekViewModel(c.calendarRepository, c.tasksRepository) { ZonedDateTime.now() } }
                 })
                 WeekScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }

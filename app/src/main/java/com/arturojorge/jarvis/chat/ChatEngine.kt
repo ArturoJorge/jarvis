@@ -4,6 +4,7 @@ import com.anthropic.client.AnthropicClient
 import com.anthropic.core.JsonValue
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.anthropic.models.messages.ContentBlockParam
+import com.anthropic.models.messages.Message
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
@@ -28,6 +29,13 @@ private val jackson = ObjectMapper()
 
 /** Input de un tool_use (JsonValue del SDK) como JsonObject de kotlinx. */
 internal fun toJsonObject(v: JsonValue): JsonObject = Json.parseToJsonElement(jackson.writeValueAsString(v)).jsonObject
+
+/**
+ * Agrega la respuesta final al historial, salvo que venga vacía: tras proponer, Claude a veces cierra el turno sin texto,
+ * y un mensaje vacío en el medio del historial hace que la API rechace (400) el pedido siguiente.
+ */
+internal fun withAssistant(messages: List<MessageParam>, response: Message): List<MessageParam> =
+    if (response.content().isEmpty()) messages else messages + response.toParam()
 
 data class ChatTurn(val history: List<MessageParam>, val items: List<ChatItem>)
 
@@ -82,10 +90,7 @@ open class ChatEngine(
                         items += ChatItem.ErrorNote(GENERIC_ERROR)
                         return ChatTurn(messages, items)
                     }
-                    else -> {
-                        messages += response.toParam()
-                        return ChatTurn(messages, items)
-                    }
+                    else -> return ChatTurn(withAssistant(messages, response), items)
                 }
             }
             items += ChatItem.ErrorNote(GENERIC_ERROR) // se agotaron las vueltas
@@ -103,7 +108,9 @@ open class ChatEngine(
     private fun systemPrompt(now: ZonedDateTime) =
         "Eres Jarvis, asistente de agenda de un solo usuario. Hoy es ${now.format(HUMAN_DATE)}; ahora es ${now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)} (${now.zone}). " +
             "Para crear eventos usa siempre propose_event; nunca digas que un evento quedó creado: el usuario lo confirma en la tarjeta. " +
-            "Solo puedes crear eventos sueltos, con hora o de día completo; si te piden eventos repetidos o tareas, explica que eso llegará en una versión futura. " +
+            "Puedes crear eventos sueltos o series semanales (uno o varios días por semana, con fecha de fin, usando dias y hasta en propose_event). " +
+            "Si piden una serie y no dicen hasta cuándo, pregunta antes de proponerla. Repeticiones diarias, mensuales, cada dos semanas o con excepciones no están soportadas: explícalo. " +
+            "Para entregas o tareas con fecha usa propose_task; el usuario las ve y completa en la pestaña Semana. " +
             "Si el usuario te pide que ciertos mails se consideren (o no) urgentes, usa save_mail_preference. Responde en español, breve."
 
     private companion object {

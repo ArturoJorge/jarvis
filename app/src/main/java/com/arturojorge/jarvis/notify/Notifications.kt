@@ -18,9 +18,9 @@ import com.arturojorge.jarvis.tomorrow.DayWindow
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 
-private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
-private const val RECONNECT = "Reconecta Google para ver tu agenda"
-private const val FAILED = "No pude revisar tu agenda. Ábrela en Jarvis"
+internal val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+internal const val RECONNECT = "Reconecta Google para ver tu agenda"
+internal const val FAILED = "No pude revisar tu agenda. Ábrela en Jarvis"
 
 fun createChannels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
@@ -47,18 +47,8 @@ fun postEvening(context: Context, msg: EveningMessage) {
     show(context, "evening", 1, title, text)
 }
 
-fun postMorning(context: Context, msg: MorningMessage) {
-    val (title, text) = when (msg) {
-        is MorningMessage.Agenda -> {
-            val n = msg.events.size
-            "Hoy: $n ${if (n == 1) "evento" else "eventos"}" to msg.events.joinToString("\n") {
-                if (it.allDay) "Todo el día · ${it.title}" else "${it.start?.format(hhmm).orEmpty()} ${it.title}"
-            }
-        }
-        MorningMessage.Empty -> "Hoy no tienes eventos" to null
-        MorningMessage.ReconnectGoogle -> RECONNECT to null
-        MorningMessage.Failed -> FAILED to null
-    }
+fun postMorning(context: Context, msg: MorningMessage, mails: MorningMails) {
+    val (title, text) = morningContent(msg, mails)
     show(context, "morning", 2, title, text)
 }
 

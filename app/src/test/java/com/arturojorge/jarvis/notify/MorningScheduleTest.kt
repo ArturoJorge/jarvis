@@ -2,11 +2,17 @@ package com.arturojorge.jarvis.notify
 
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.google.AuthRequiredException
+import com.arturojorge.jarvis.mail.DailySummary
+import com.arturojorge.jarvis.mail.MailSummary
+import com.arturojorge.jarvis.mail.MailVerdict
+import com.arturojorge.jarvis.mail.SavedMail
 import java.io.IOException
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MorningScheduleTest {
@@ -25,6 +31,45 @@ class MorningScheduleTest {
     @Test fun morning_sorts_all_day_first_then_time() {
         val m = morningMessage(Result.success(listOf(ev("b", false, 10), ev("a", false, 8), ev("d", true, null))))
         assertEquals(listOf("d", "a", "b"), (m as MorningMessage.Agenda).events.map { it.id })
+    }
+
+    private val agenda1 = MorningMessage.Agenda(listOf(ev("a", false, 9)))
+    private fun verdict(id: String, urgente: Boolean = false) = MailVerdict(id, "r$id", urgente, "m")
+    private fun saved(id: String) = SavedMail(id, "t$id", "\"S$id\" <$id@x.com>", "s")
+    private fun dailyWith(vararg v: MailVerdict, mails: List<SavedMail>) =
+        DailySummary(MailSummary("g", v.toList()), mails, "2026-12-03T06:00:00-03:00")
+
+    @Test fun agenda_with_two_urgent() {
+        val (t, b) = morningContent(MorningMessage.Agenda(listOf(ev("a", false, 9))), MorningMails.Urgent(listOf("Facultad" to "Entrega del TP", "Banco" to "Movimiento")))
+        assertEquals("Hoy: 1 evento · 2 mails urgentes", t)
+        assertEquals("09:00 a\nUrgente: Facultad · Entrega del TP\nUrgente: Banco · Movimiento", b)
+    }
+    @Test fun one_urgent_is_singular() =
+        assertEquals("Hoy: 1 evento · 1 mail urgente", morningContent(agenda1, MorningMails.Urgent(listOf("X" to "y"))).first)
+    @Test fun more_than_three_adds_count() {
+        val b = morningContent(agenda1, MorningMails.Urgent((1..4).map { "R$it" to "r$it" })).second!!
+        assertTrue(b.endsWith("Urgente: R3 · r3\ny 1 más"))
+    }
+    @Test fun exactly_three_has_no_count() =
+        assertFalse(morningContent(agenda1, MorningMails.Urgent((1..3).map { "R$it" to "r$it" })).second!!.contains("más"))
+    @Test fun failed_adds_line_and_keeps_agenda() =
+        assertEquals("09:00 a\nNo pude resumir tus mails", morningContent(agenda1, MorningMails.Failed).second)
+    @Test fun empty_day_with_urgent() =
+        assertEquals("Hoy no tienes eventos · 1 mail urgente", morningContent(MorningMessage.Empty, MorningMails.Urgent(listOf("X" to "y"))).first)
+    @Test fun empty_day_with_failed() =
+        assertEquals("Hoy no tienes eventos" to "No pude resumir tus mails", morningContent(MorningMessage.Empty, MorningMails.Failed))
+    @Test fun none_keeps_v1_text() = assertEquals("Hoy: 1 evento" to "09:00 a", morningContent(agenda1, MorningMails.None))
+    @Test fun calendar_errors_ignore_mails() =
+        assertEquals("Reconecta Google para ver tu agenda" to null, morningContent(MorningMessage.ReconnectGoogle, MorningMails.Failed))
+    @Test fun unknown_ids_are_ignored() =
+        assertEquals(MorningMails.None, morningMails(dailyWith(verdict("zz", urgente = true), mails = listOf(saved("a")))))
+    @Test fun urgent_lines_use_sender_and_summary() =
+        assertEquals(MorningMails.Urgent(listOf("Sa" to "ra")), morningMails(dailyWith(verdict("a", true), verdict("b"), mails = listOf(saved("a"), saved("b")))))
+    @Test fun null_daily_is_none() = assertEquals(MorningMails.None, morningMails(null))
+    @Test fun sender_name_cleanup() {
+        assertEquals("Banco X", senderName("\"Banco X\" <n@b.com>"))
+        assertEquals("a@b.com", senderName("a@b.com"))
+        assertEquals("a@b.com", senderName("<a@b.com>"))
     }
 
     @Test fun morning_empty_when_no_events() = assertEquals(MorningMessage.Empty, morningMessage(Result.success(emptyList())))

@@ -1,5 +1,10 @@
 package com.arturojorge.jarvis.week
 
+import androidx.compose.foundation.selection.toggleable
+import com.arturojorge.jarvis.tasks.TaskItem
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
@@ -56,7 +61,7 @@ fun WeekScreen(vm: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by vm.state.collectAsState()
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose {} }
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.refresh() }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (val s = state) {
             WeekUiState.Loading -> Text("Cargando…")
             is WeekUiState.Error -> {
@@ -79,6 +84,8 @@ fun WeekScreen(vm: WeekViewModel, onOpenSettings: () -> Unit) {
                 val selected by vm.selectedDay.collectAsState()
                 WeekChart(s.hours, selected, vm::select)
                 DayEvents(selected, s.eventsByDay[selected].orEmpty())
+                val taskError by vm.taskError.collectAsState()
+                WeekTasks(s.tasks, taskError, vm::complete)
             }
         }
     }
@@ -135,4 +142,31 @@ private fun DayEvents(day: LocalDate, events: List<CalendarEvent>) {
             else "${it.start!!.format(hhmm)}–${it.end!!.format(hhmm)} ${it.title}",
         )
     }
+}
+
+private val dueFormat = DateTimeFormatter.ofPattern("EEE d/M", es)
+
+@Composable
+private fun WeekTasks(section: TasksSection, error: String?, onComplete: (TaskItem) -> Unit) {
+    Text("Entregas de la semana", style = MaterialTheme.typography.titleMedium)
+    when (section) {
+        TasksSection.Failed -> Text("No pude cargar tus entregas")
+        is TasksSection.Loaded -> {
+            if (section.items.isEmpty()) Text("No tienes entregas esta semana")
+            val today = LocalDate.now()
+            section.items.forEach { t ->
+                val late = t.due < today
+                // Toda la fila es la casilla: área táctil grande y TalkBack lee el título junto al estado.
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = false, role = Role.Checkbox, onValueChange = { onComplete(t) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = false, onCheckedChange = null)
+                    Text((if (late) "⚠ " else "") + t.title, Modifier.weight(1f))
+                    Text(t.due.format(dueFormat) + if (late) " · atrasada" else "", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }

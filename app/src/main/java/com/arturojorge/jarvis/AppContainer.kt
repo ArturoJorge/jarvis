@@ -9,11 +9,13 @@ import com.arturojorge.jarvis.chat.ChatEngine
 import com.arturojorge.jarvis.chat.ChatTools
 import com.arturojorge.jarvis.claude.ClaudeFactory
 import com.arturojorge.jarvis.google.GoogleAuth
+import com.arturojorge.jarvis.mail.DailySummaryStore
 import com.arturojorge.jarvis.mail.GmailRepository
 import com.arturojorge.jarvis.mail.MailSummarizer
 import com.arturojorge.jarvis.settings.ApiKeyStore
 import com.arturojorge.jarvis.settings.SettingsStore
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
+import com.arturojorge.jarvis.tasks.GoogleTasksRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +25,7 @@ import java.time.ZonedDateTime
 
 private val Context.settingsDataStore by preferencesDataStore("settings", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
 private val Context.rulesDataStore by preferencesDataStore("urgency_rules", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
+private val Context.mailSummaryDataStore by preferencesDataStore("mail_summary", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
 
 /** Contenedor de dependencias; se completa en las tareas siguientes. */
 class AppContainer(private val context: Context) {
@@ -30,10 +33,12 @@ class AppContainer(private val context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsStore by lazy { SettingsStore(context.settingsDataStore) }
     val urgencyRulesStore by lazy { UrgencyRulesStore(context.rulesDataStore) }
+    val dailySummaryStore by lazy { DailySummaryStore(context.mailSummaryDataStore) }
     val apiKeyStore by lazy { ApiKeyStore(context) }
     val httpClient by lazy { OkHttpClient() }
     val googleAuth by lazy { GoogleAuth(context) }
     val calendarRepository by lazy { GoogleCalendarRepository(googleAuth, httpClient) }
+    val tasksRepository by lazy { GoogleTasksRepository(googleAuth, httpClient) }
     val gmailRepository by lazy { GmailRepository(googleAuth, httpClient) }
     val mailSummarizer by lazy { MailSummarizer({ ClaudeFactory.create(apiKeyStore) }, settingsStore) }
     val chatEngine by lazy {

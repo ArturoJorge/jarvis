@@ -1,5 +1,6 @@
 package com.arturojorge.jarvis.chat
 
+import com.arturojorge.jarvis.tasks.TasksRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anthropic.models.messages.MessageParam
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 class ChatViewModel(
     private val engine: ChatEngine,
     private val calendar: CalendarRepository,
+    private val tasks: TasksRepository,
     private val rules: UrgencyRulesStore,
 ) : ViewModel() {
     private val _items = MutableStateFlow<List<ChatItem>>(emptyList())
@@ -45,20 +47,23 @@ class ChatViewModel(
         }
     }
 
-    /** Único camino que crea un evento: el usuario tocó Confirmar. */
+    /** Único camino que crea un evento o una tarea: el usuario tocó Confirmar. */
     fun confirm(card: ChatItem.ProposalCard) {
         val saving = card.copy(status = CardStatus.SAVING)
         if (!replaceIfPending(card, saving)) return
         viewModelScope.launch {
             val note = try {
-                calendar.createEvent(card.proposal)
+                when (val p = card.proposal) {
+                    is EventProposal -> calendar.createEvent(p)
+                    is TaskProposal -> tasks.create(p.title, p.due, p.notes)
+                }
                 replace(saving, saving.copy(status = CardStatus.CONFIRMED))
                 return@launch
             } catch (e: AuthRequiredException) {
                 "Reconecta Google en Ajustes."
             } catch (e: Throwable) {
                 e.rethrowFatal()
-                "No se pudo crear el evento. Revisa tu conexión."
+                if (card.proposal is TaskProposal) "No se pudo crear la tarea. Revisa tu conexión." else "No se pudo crear el evento. Revisa tu conexión."
             }
             _items.update { l -> l.map { if (it === saving) card else it } + ChatItem.ErrorNote(note) }
         }
@@ -68,7 +73,7 @@ class ChatViewModel(
         replaceIfPending(card, card.copy(status = CardStatus.DISCARDED))
     }
 
-    fun edit(card: ChatItem.ProposalCard, proposal: EventProposal) {
+    fun edit(card: ChatItem.ProposalCard, proposal: Proposal) {
         replaceIfPending(card, card.copy(proposal = proposal))
     }
 

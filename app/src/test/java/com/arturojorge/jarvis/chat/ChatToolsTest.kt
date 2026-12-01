@@ -42,6 +42,14 @@ class ChatToolsTest {
         assertEquals(CardStatus.PENDING, (o.item as ChatItem.ProposalCard).status)
     }
 
+    @Test fun propose_task_returns_pending_task_card() = runTest {
+        val o = tools.dispatch("propose_task", obj("titulo" to "TP", "fecha" to "2026-12-04"))
+        assertFalse(o.isError)
+        val card = o.item as ChatItem.ProposalCard
+        assertEquals(TaskProposal("TP", LocalDate.of(2026, 12, 4), null), card.proposal)
+        assertEquals(CardStatus.PENDING, card.status)
+    }
+
     @Test fun propose_invalid_returns_error_and_no_item() = runTest {
         val o = tools.dispatch("propose_event", obj("titulo" to "", "todo_el_dia" to true, "fecha" to "2026-12-03"))
         assertTrue(o.isError)

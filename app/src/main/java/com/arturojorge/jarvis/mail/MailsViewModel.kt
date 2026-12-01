@@ -7,7 +7,6 @@ import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.google.AuthRequiredException
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
-import java.time.Duration
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +17,7 @@ import kotlinx.coroutines.launch
 sealed interface MailsUiState {
     data object Loading : MailsUiState
     data object Empty : MailsUiState
-    data class Ready(val summary: MailSummary, val items: Map<String, MailItem>, val generatedAt: ZonedDateTime) : MailsUiState
+    data class Ready(val daily: DailySummary) : MailsUiState
     data class NeedsGoogle(val consent: PendingIntent?) : MailsUiState
     data class Error(val message: String) : MailsUiState
 }
@@ -27,40 +26,44 @@ class MailsViewModel(
     private val fetch: suspend (since: ZonedDateTime) -> List<MailItem>,
     private val summarizer: MailSummarizer,
     private val rules: UrgencyRulesStore,
+    private val store: DailySummaryStore,
     private val clock: () -> ZonedDateTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow<MailsUiState>(MailsUiState.Loading)
     val state: StateFlow<MailsUiState> = _state
 
     private var job: Job? = null
-    private var last: MailsUiState.Ready? = null
 
-    /** Al abrir la pestaña: reusa el último resumen si tiene menos de 30 min (cada resumen se paga). */
+    /** Al abrir la pestaña: muestra el resumen guardado si es de hoy (cada resumen se paga); si no, genera uno. */
     fun onOpen() {
         if (job?.isActive == true) return
-        val l = last
-        if (l != null && Duration.between(l.generatedAt, clock()) < Duration.ofMinutes(30)) _state.value = l else refresh()
+        job = viewModelScope.launch {
+            val saved = store.load()
+            val now = clock()
+            if (saved != null && saved.at.withZoneSameInstant(now.zone).toLocalDate() == now.toLocalDate()) {
+                _state.value = MailsUiState.Ready(saved)
+            } else {
+                _state.value = MailsUiState.Loading
+                generate()
+            }
+        }
     }
 
     fun refresh() {
         job?.cancel()
         _state.value = MailsUiState.Loading
-        job = viewModelScope.launch {
-            _state.value = try {
-                val now = clock()
-                val mails = prepareBatch(fetch(now.minusHours(24)))
-                if (mails.isEmpty()) {
-                    MailsUiState.Empty
-                } else {
-                    val summary = summarizer.summarize(mails, rules.rules.first())
-                    MailsUiState.Ready(summary, mails.associateBy { it.id }, now).also { last = it }
-                }
-            } catch (e: AuthRequiredException) {
-                MailsUiState.NeedsGoogle(e.consent)
-            } catch (e: Throwable) {
-                e.rethrowFatal()
-                MailsUiState.Error(userMessageFor(e))
-            }
+        job = viewModelScope.launch { generate() }
+    }
+
+    private suspend fun generate() {
+        _state.value = try {
+            generateDailySummary(fetch, summarizer, rules.rules.first(), store, clock())
+                ?.let { MailsUiState.Ready(it) } ?: MailsUiState.Empty
+        } catch (e: AuthRequiredException) {
+            MailsUiState.NeedsGoogle(e.consent)
+        } catch (e: Throwable) {
+            e.rethrowFatal()
+            MailsUiState.Error(userMessageFor(e))
         }
     }
 }

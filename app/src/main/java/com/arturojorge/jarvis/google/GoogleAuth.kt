@@ -23,6 +23,7 @@ class GoogleAuth(private val context: Context) {
             listOf(
                 Scope("https://www.googleapis.com/auth/calendar.events"),
                 Scope("https://www.googleapis.com/auth/gmail.readonly"),
+                Scope("https://www.googleapis.com/auth/tasks"),
             ),
         )
         .build()

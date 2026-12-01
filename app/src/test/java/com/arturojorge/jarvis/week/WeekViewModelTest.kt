@@ -50,6 +50,10 @@ class WeekViewModelTest {
 
         private fun vm(tasks: TasksRepository = FakeTasks(), repo: () -> List<CalendarEvent>) = WeekViewModel(
         object : CalendarRepository {
+            override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+            override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
+            override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
+            override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
             override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = repo()
             override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
         },
@@ -143,6 +147,10 @@ class WeekViewModelTest {
         var range: Pair<ZonedDateTime, ZonedDateTime>? = null
         WeekViewModel(
             object : CalendarRepository {
+                override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+                override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
+                override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
+                override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
                 override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime): List<CalendarEvent> {
                     range = from to to
                     return emptyList()
@@ -168,6 +176,10 @@ class WeekViewModelTest {
     @Test fun ready_carries_daily_limit() {
         val v = WeekViewModel(
             object : CalendarRepository {
+                override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+                override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
+                override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
+                override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
                 override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = emptyList<CalendarEvent>()
                 override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
             },
@@ -182,6 +194,10 @@ class WeekViewModelTest {
         var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         val v = WeekViewModel(
             object : CalendarRepository {
+                override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+                override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
+                override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
+                override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
                 override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime): List<CalendarEvent> {
                     gate?.await()
                     return emptyList()

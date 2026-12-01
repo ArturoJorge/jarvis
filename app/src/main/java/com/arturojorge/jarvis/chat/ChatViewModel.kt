@@ -8,6 +8,7 @@ import com.arturojorge.jarvis.calendar.CalendarRepository
 import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.google.AuthRequiredException
+import com.arturojorge.jarvis.google.GoogleHttpException
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,12 @@ class ChatViewModel(
     val items: StateFlow<List<ChatItem>> = _items
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
+    private val _live = MutableStateFlow<String?>(null)
+    /** Texto recibido en el turno en curso (todas las vueltas); null si no hay turno o aún no llegó texto. */
+    val live: StateFlow<String?> = _live
+    private val _pulses = MutableStateFlow(0L)
+    /** Un incremento por cada delta de texto; nunca se reinicia. */
+    val pulses: StateFlow<Long> = _pulses
 
     // Solo en memoria: la conversación dura lo que dura la pantalla.
     private var history = emptyList<MessageParam>()
@@ -35,13 +42,19 @@ class ChatViewModel(
         _busy.value = true
         viewModelScope.launch {
             try {
-                val turn = engine.send(history, t)
+                // onText corre en Dispatchers.IO: solo StateFlow, que es thread-safe.
+                val turn = engine.send(history, t) { delta ->
+                    _live.update { (it ?: "") + delta }
+                    _pulses.update { it + 1 }
+                }
                 history = turn.history
+                _live.value = null // antes de agregar los ítems finales: la respuesta no se ve dos veces
                 _items.update { it + turn.items }
             } catch (e: Throwable) {
                 e.rethrowFatal()
                 _items.update { it + ChatItem.ErrorNote(userMessageFor(e)) }
             } finally {
+                _live.value = null
                 _busy.value = false
             }
         }
@@ -56,6 +69,8 @@ class ChatViewModel(
                 when (val p = card.proposal) {
                     is EventProposal -> calendar.createEvent(p)
                     is TaskProposal -> tasks.create(p.title, p.due, p.notes)
+                    is EventChangeProposal -> calendar.changeEvent(p)
+                    is EventDeleteProposal -> calendar.deleteEvent(p)
                 }
                 replace(saving, saving.copy(status = CardStatus.CONFIRMED))
                 return@launch
@@ -63,7 +78,14 @@ class ChatViewModel(
                 "Reconecta Google en Ajustes."
             } catch (e: Throwable) {
                 e.rethrowFatal()
-                if (card.proposal is TaskProposal) "No se pudo crear la tarea. Revisa tu conexión." else "No se pudo crear el evento. Revisa tu conexión."
+                val gone = e is GoogleHttpException && (e.code == 404 || e.code == 410)
+                when {
+                    gone && (card.proposal is EventChangeProposal || card.proposal is EventDeleteProposal) -> "Ese evento ya no existe."
+                    card.proposal is TaskProposal -> "No se pudo crear la tarea. Revisa tu conexión."
+                    card.proposal is EventChangeProposal -> "No se pudo cambiar el evento. Revisa tu conexión."
+                    card.proposal is EventDeleteProposal -> "No se pudo borrar el evento. Revisa tu conexión."
+                    else -> "No se pudo crear el evento. Revisa tu conexión."
+                }
             }
             _items.update { l -> l.map { if (it === saving) card else it } + ChatItem.ErrorNote(note) }
         }

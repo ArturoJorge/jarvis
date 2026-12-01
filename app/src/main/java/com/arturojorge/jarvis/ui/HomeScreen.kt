@@ -1,16 +1,16 @@
 package com.arturojorge.jarvis.ui
 
-import java.time.ZonedDateTime
-import com.arturojorge.jarvis.tomorrow.nowFraction
-import com.arturojorge.jarvis.tomorrow.TomorrowUiState
-import com.arturojorge.jarvis.tomorrow.HomeMode
-import com.arturojorge.jarvis.tomorrow.DayLine
 import androidx.compose.foundation.layout.height
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.os.Build
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.arturojorge.jarvis.voice.rememberVoiceInput
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -39,13 +39,52 @@ import com.arturojorge.jarvis.tomorrow.summaryLine
 
 /** Inicio: el día (Hoy o Mañana) y la caja para hablar con Jarvis; al enviar, la conversación se expande en la misma pantalla. */
 @Composable
-fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -> Unit) {
+fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -> Unit, talkRequests: Int = 0) {
     var expandedPref by rememberSaveable { mutableStateOf(false) }
     val items by chat.items.collectAsState()
     // La conversación vive en memoria: si Android cerró el proceso, no se abre un chat vacío.
-    val expanded = expandedPref && items.isNotEmpty()
-    val dayState by day.state.collectAsState()
     val busy by chat.busy.collectAsState()
+    val context = LocalContext.current
+    val busyMsg = "Jarvis está respondiendo. Intenta en un momento."
+    val voice = rememberVoiceInput { text ->
+        if (busy) Toast.makeText(context, busyMsg, Toast.LENGTH_SHORT).show()
+        else { chat.send(text); expandedPref = true }
+    }
+    LifecycleResumeEffect(voice) { onPauseOrDispose { if (voice.listening) voice.stop() } }
+    // Con el micrófono abierto se ve el círculo aunque todavía no haya conversación.
+    val expanded = expandedPref && (items.isNotEmpty() || voice.listening)
+    val micLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        if (granted) { voice.start(); expandedPref = true }
+        else Toast.makeText(context, "Jarvis necesita el micrófono para escucharte.", Toast.LENGTH_SHORT).show()
+    }
+    // Rutina compartida del micrófono (el atajo de la app la reutiliza).
+    fun onMic() {
+        when {
+            voice.listening -> voice.stop()
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> {
+                voice.start(); expandedPref = true
+            }
+            else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // Atajo "Hablar": solo empieza a escuchar, nunca corta; un pedido ya atendido no se repite.
+    var handledTalk by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(talkRequests) {
+        if (talkRequests > handledTalk) {
+            handledTalk = talkRequests
+            when {
+                !voice.available -> Toast.makeText(context, "Este teléfono no tiene reconocimiento de voz.", Toast.LENGTH_SHORT).show()
+                busy -> Toast.makeText(context, busyMsg, Toast.LENGTH_SHORT).show()
+                !voice.listening -> onMic()
+            }
+        }
+    }
+    voice.error?.let { msg ->
+        LaunchedEffect(msg) { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show(); voice.clearError() }
+    }
+    val dayState by day.state.collectAsState()
+    val live by chat.live.collectAsState()
+    val pulses by chat.pulses.collectAsState()
     BackHandler(enabled = expanded) { expandedPref = false }
     // Acá y no en TomorrowScreen: esa vista sale de la composición al expandir el chat, y cada "Cerrar"
     // volvería a cargar el calendario y a pedir el permiso de notificaciones.
@@ -54,13 +93,7 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     Column(Modifier.fillMaxSize()) {
         if (expanded) {
-            // En el chat la línea queda chica arriba y hace de visualizador mientras Claude responde.
-            (dayState as? TomorrowUiState.Ready)?.let { r ->
-                DayLine(
-                    r.profile, if (r.mode == HomeMode.TODAY) nowFraction(ZonedDateTime.now()) else null, busy, r.lineDescription,
-                    Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), labels = false,
-                )
-            }
+            JarvisOrb(orbState(busy, live, voice.listening), if (voice.listening) voice.partials.toLong() else pulses, Modifier.fillMaxWidth().height(96.dp).padding(vertical = 8.dp), level = voice.level)
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(dayState.summaryLine().orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { expandedPref = false }) { Text("Cerrar") }
@@ -72,6 +105,6 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
                 TextButton(onClick = { expandedPref = true }, Modifier.padding(horizontal = 8.dp)) { Text("Seguir la conversación") }
             }
         }
-        ChatInput(chat) { expandedPref = true }
+        ChatInput(chat, voice, onMic = ::onMic) { expandedPref = true }
     }
 }

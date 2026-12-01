@@ -104,4 +104,17 @@ class ProposalTest {
 
     @Test fun task_bad_date_is_error() =
         assertEquals("fecha inválida; usa yyyy-MM-dd", parseTaskProposal(input("titulo" to "TP", "fecha" to "4/12")).exceptionOrNull()?.message)
+
+    private val ref = EventRef("e1", null, "Reunión", false, LocalDate.of(2026, 12, 1), LocalTime.of(10, 0), LocalTime.of(11, 0))
+    private val upd = EventProposal("Reunión", false, LocalDate.of(2026, 12, 1), LocalTime.of(16, 0), LocalTime.of(17, 0), null)
+
+    @Test fun change_summary_single_and_series() {
+        assertEquals("Cambiar: Reunión · mar 1/12 · 10:00–11:00 → mar 1/12 · 16:00–17:00", changeSummary(EventChangeProposal(ref, upd, false)))
+        assertTrue(changeSummary(EventChangeProposal(ref, upd, true)).startsWith("Desde hoy: Cambiar: "))
+    }
+
+    @Test fun delete_summary_texts() {
+        assertEquals("Borrar: Reunión · mar 1/12 · 10:00–11:00", deleteSummary(EventDeleteProposal(ref, false)))
+        assertEquals("Borrar la serie desde hoy: Todo · mar 1/12 · Todo el día (todas las fechas siguientes)", deleteSummary(EventDeleteProposal(ref.copy(title = "Todo", allDay = true, start = null, end = null), true)))
+    }
 }

@@ -3,6 +3,7 @@ package com.arturojorge.jarvis.notify
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.google.AuthRequiredException
 import com.arturojorge.jarvis.mail.DailySummary
+import com.arturojorge.jarvis.mail.MailItem
 import com.arturojorge.jarvis.mail.MailSummary
 import com.arturojorge.jarvis.mail.MailVerdict
 import com.arturojorge.jarvis.mail.SavedMail
@@ -76,4 +77,24 @@ class MorningScheduleTest {
     @Test fun morning_auth_failure_gives_reconnect() =
         assertEquals(MorningMessage.ReconnectGoogle, morningMessage(Result.failure(AuthRequiredException(null))))
     @Test fun morning_io_failure_gives_failed() = assertEquals(MorningMessage.Failed, morningMessage(Result.failure(IOException("x"))))
+
+    private fun mail(from: String, subject: String, unread: Boolean, hour: Int = 8) =
+        MailItem("$from$subject", "t", from, subject, ZonedDateTime.of(2026, 12, 3, hour, 0, 0, 0, z), "", unread)
+
+    @Test fun unread_lines_use_sender_and_subject() =
+        assertEquals(MorningMails.Unread(listOf("Ana" to "(sin asunto)")), unreadMorningMails(listOf(mail("Ana <a@x>", "", unread = true), mail("b@x", "Leído", unread = false))))
+
+    @Test fun unread_lines_are_newest_first() =
+        assertEquals(MorningMails.Unread(listOf("N" to "n", "V" to "v")), unreadMorningMails(listOf(mail("V", "v", true, 7), mail("N", "n", true, 9))))
+
+    @Test fun no_unread_is_none() = assertEquals(MorningMails.None, unreadMorningMails(listOf(mail("b@x", "x", unread = false))))
+
+    @Test fun unread_content() {
+        val (title, body) = morningContent(MorningMessage.Empty, MorningMails.Unread((1..5).map { "R$it" to "A$it" }))
+        assertEquals("Hoy no tienes eventos · 5 mails sin leer", title)
+        assertEquals("R1 · A1\nR2 · A2\nR3 · A3\ny 2 más", body)
+    }
+
+    @Test fun one_unread_title_is_singular() =
+        assertTrue(morningContent(agenda1, MorningMails.Unread(listOf("X" to "y"))).first.endsWith("· 1 mail sin leer"))
 }

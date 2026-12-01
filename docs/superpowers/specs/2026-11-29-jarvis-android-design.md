@@ -181,6 +181,8 @@ Un módulo `app`, paquetes por funcionalidad en `com.arturojorge.jarvis`: `calen
 
 ## Estado de implementación (v2 y UX/UI — 2026-12-01)
 
+> **Histórico.** Lo que sigue describe la v2 y la etapa de UX/UI. Lo implementado en la v3 (y lo que cambió de aquí) está en **"Estado de implementación (v3)"**, más abajo.
+
 Todo está en `main`: la v2 entró con el PR #1 y la etapa de UX/UI con el merge de `v2` (PR #2). 172 tests unitarios JVM en verde, `assembleDebug` OK. Diseños: `2026-11-30-morning-mails-design.md`, `2026-11-30-recurring-events-design.md`, `2026-11-30-google-tasks-design.md` y `2026-11-30-jarvis-ui-ux.md` (este último con las decisiones de UX/UI y sus etapas). Planes en `docs/superpowers/plans/2026-11-30-*.md`.
 
 ### v2: funciones nuevas
@@ -215,3 +217,21 @@ Paquetes en `com.arturojorge.jarvis`: `calendar`, `chat` (motor de tool use, her
 - Revisar en pantalla Semana y los gestos; agregar capturas al README.
 - Conocido: si el aviso y la pestaña Mails generan el resumen al mismo tiempo se paga una llamada de más (sin corrupción). El aviso puede mostrar remitentes y resúmenes en la pantalla bloqueada según el ajuste de contenido sensible del teléfono. Si el inicio del día se configura a las 17:00 o más tarde, Inicio nunca muestra "Hoy". El cambio de Hoy a Mañana a las 17:00 se aplica al volver a la app.
 - Planeado: tiempo de traslado, voz.
+
+## Estado de implementación (v3 — 2026-12-01)
+
+Rama `v3` (subida a GitHub como `origin/v3`, sin merge a `main` todavía). Diseño: `2026-12-01-v3-design.md`; planes por etapa en `docs/superpowers/plans/2026-12-01-v3-etapa*.md`. Implementado por etapas con subagentes, revisión por tarea y revisión final por etapa. 278 tests unitarios JVM en verde, `assembleDebug` OK. Etapas 1 a 4 hechas; la 5 (widget) queda pendiente.
+
+| Etapa | Implementación | Verificado en el teléfono |
+|---|---|---|
+| 1. Ahorro | **Resumen de mails especializado** (clave nueva `mail_summary`, apagado por defecto): apagado o sin clave de Claude, ningún mail pasa por Claude; Mails muestra la lista con remitente y asunto (Sin leer / Leídos) y el aviso de la mañana "· N mails sin leer" + hasta 3 "remitente · asunto". El resumen guardado no se borra. **Uso de tokens del mes** en Ajustes (DataStore `usage`, por chat y mails, costo estimado con una tabla de precios por modelo; modelo desconocido → solo tokens). **Caché de prompt** en el chat: system prompt fijo, fecha y hora al principio del mensaje del usuario, `cache_control` en la última herramienta y en el pedido. | Ajustes y lista de mails sí. Caché y costo, pendiente con saldo. |
+| 2. Círculo, logo y streaming | **Círculo de Jarvis** (`ui/Orb.kt` puro + `JarvisOrb` con `Canvas`) arriba del chat expandido en lugar de la línea del día chica: respira, ondula pensando, late con cada fragmento. **Streaming** con `createStreaming` + `MessageAccumulator`; texto en curso visible, texto parcial conservado si se corta. **Logo**: ícono adaptativo (fondo `#12182A`, círculo `#8FA8FF`, capa monocroma) generado con la misma función que el círculo (un test los mantiene iguales). | Ícono y círculo sí. Streaming, pendiente con saldo. |
+| 3. Voz y atajo | Micrófono en la caja del chat con `SpeechRecognizer` (en el teléfono en API 31+), texto parcial en la caja, envío automático al terminar, tocar para cancelar; se detiene al salir de la app y no choca con una respuesta en curso. El círculo **crece y late con la voz** (volumen y palabras reconocidas). **Atajo "Hablar con Jarvis"** (shortcut estático → `TalkActivity` intermedia → `MainActivity` con `onNewIntent`, sin perder la conversación). | Sí (dictado y círculo con la voz). |
+| 4. Cambiar y borrar eventos | Herramientas `propose_event_change` / `propose_event_delete` (ids en `list_events`); tarjetas "Cambiar: … → …" y "Borrar …" que solo se aplican con **Confirmar**. Series **desde hoy** (decisión del usuario): si empezó hoy o después se edita o borra entera; si empezó antes, borrar = acortar a ayer, cambiar = acortar a ayer + serie nueva desde hoy, con deshacer si falla. Se conservan EXDATE/RDATE; nunca se extiende una serie al pasado; solo series semanales (intervalo 1, sin COUNT); renombrar un evento de varios días solo cambia el título. | Pendiente con saldo (cubierto por tests con un calendario falso). |
+
+### Pendiente o conocido
+
+- **Etapa 5: widget** (diseñado en `2026-12-01-v3-design.md`, sin implementar).
+- **Con saldo en la API**: chat de punta a punta con streaming, caché (lectura de caché en el uso), y cambiar/borrar eventos contra el calendario real (probar primero con eventos de prueba). Pasar un evento entre "con hora" y "todo el día" usa `PATCH` con campos en `null`, no probado contra la API real.
+- Conocido: si al cambiar una serie se pierde la respuesta de Google al crear la serie nueva, el deshacer puede dejar fechas futuras duplicadas. La serie nueva no copia lugar, recordatorios ni invitados. El círculo no vuelve a "pensando" entre vueltas de herramientas. Si se cierra la app mientras Claude responde, esa respuesta no se cuenta en el uso.
+- Planeado: tiempo de traslado.

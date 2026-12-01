@@ -3,6 +3,8 @@ package com.arturojorge.jarvis.notify
 import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.google.AuthRequiredException
 import com.arturojorge.jarvis.mail.DailySummary
+import com.arturojorge.jarvis.mail.MailItem
+import com.arturojorge.jarvis.mail.subjectOrPlaceholder
 import com.arturojorge.jarvis.tomorrow.DayWindow
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -19,6 +21,8 @@ sealed interface MorningMails {
     data object Failed : MorningMails
     /** Pares (remitente, resumen). */
     data class Urgent(val lines: List<Pair<String, String>>) : MorningMails
+    /** Pares (remitente, asunto), del más nuevo al más viejo. */
+    data class Unread(val lines: List<Pair<String, String>>) : MorningMails
 }
 
 fun senderName(from: String): String =
@@ -31,6 +35,11 @@ fun morningMails(daily: DailySummary?): MorningMails {
     return if (lines.isEmpty()) MorningMails.None else MorningMails.Urgent(lines)
 }
 
+fun unreadMorningMails(mails: List<MailItem>): MorningMails =
+    mails.filter { it.unread }.sortedByDescending { it.date }
+        .map { senderName(it.from) to subjectOrPlaceholder(it.subject) }
+        .let { if (it.isEmpty()) MorningMails.None else MorningMails.Unread(it) }
+
 private const val MAX_URGENT_LINES = 3
 
 /** Título y cuerpo del aviso. Los errores de calendario ignoran los mails. */
@@ -41,8 +50,15 @@ fun morningContent(msg: MorningMessage, mails: MorningMails): Pair<String, Strin
         is MorningMails.Urgent ->
             mails.lines.take(MAX_URGENT_LINES).map { (from, resumen) -> "Urgente: $from · $resumen" } +
                 listOfNotNull(mails.lines.size.minus(MAX_URGENT_LINES).takeIf { it > 0 }?.let { "y $it más" })
+        is MorningMails.Unread ->
+            mails.lines.take(MAX_URGENT_LINES).map { (from, subject) -> "$from · $subject" } +
+                listOfNotNull(mails.lines.size.minus(MAX_URGENT_LINES).takeIf { it > 0 }?.let { "y $it más" })
     }
-    val urgentTitle = (mails as? MorningMails.Urgent)?.lines?.size?.let { " · $it ${if (it == 1) "mail urgente" else "mails urgentes"}" }.orEmpty()
+    val urgentTitle = when (mails) {
+        is MorningMails.Urgent -> mails.lines.size.let { " · $it ${if (it == 1) "mail urgente" else "mails urgentes"}" }
+        is MorningMails.Unread -> mails.lines.size.let { " · $it ${if (it == 1) "mail sin leer" else "mails sin leer"}" }
+        else -> ""
+    }
     return when (msg) {
         is MorningMessage.Agenda -> {
             val n = msg.events.size

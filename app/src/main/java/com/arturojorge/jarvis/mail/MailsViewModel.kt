@@ -18,7 +18,7 @@ sealed interface MailsUiState {
     data object Loading : MailsUiState
     data object Empty : MailsUiState
     /** [unread]: ids sin leer según Gmail ahora; null si no se pudo consultar. */
-    data class Ready(val daily: DailySummary, val unread: Set<String>? = null) : MailsUiState
+    data class Ready(val daily: DailySummary, val unread: Set<String>? = null, val specialized: Boolean = true) : MailsUiState
     data class NeedsGoogle(val consent: PendingIntent?) : MailsUiState
     data class Error(val message: String) : MailsUiState
 }
@@ -29,6 +29,8 @@ class MailsViewModel(
     private val rules: UrgencyRulesStore,
     private val store: DailySummaryStore,
     private val unreadIds: (suspend (since: ZonedDateTime) -> Set<String>)? = null,
+    /** false = lista simple, ningún mail pasa por Claude ni se guarda. */
+    private val useClaude: suspend () -> Boolean = { true },
     private val clock: () -> ZonedDateTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow<MailsUiState>(MailsUiState.Loading)
@@ -40,6 +42,11 @@ class MailsViewModel(
     fun onOpen() {
         if (job?.isActive == true) return
         job = viewModelScope.launch {
+            if (!claudeOn()) {
+                _state.value = MailsUiState.Loading
+                generateSimple()
+                return@launch
+            }
             val saved = store.load()
             val now = clock()
             if (saved != null && saved.at.withZoneSameInstant(now.zone).toLocalDate() == now.toLocalDate()) {
@@ -54,7 +61,24 @@ class MailsViewModel(
     fun refresh() {
         job?.cancel()
         _state.value = MailsUiState.Loading
-        job = viewModelScope.launch { generate() }
+        job = viewModelScope.launch { if (claudeOn()) generate() else generateSimple() }
+    }
+
+    /** Si leer el ajuste falla (DataStore/Keystore), cae a la lista simple en vez de crashear. */
+    private suspend fun claudeOn() = try { useClaude() } catch (e: Throwable) { e.rethrowFatal(); false }
+
+    private suspend fun generateSimple() {
+        _state.value = try {
+            val now = clock()
+            simpleDaily(fetch(now.minusHours(24)), now)
+                ?.let { d -> MailsUiState.Ready(d, d.mails.filter { it.unread }.map { it.id }.toSet(), specialized = false) }
+                ?: MailsUiState.Empty
+        } catch (e: AuthRequiredException) {
+            MailsUiState.NeedsGoogle(e.consent)
+        } catch (e: Throwable) {
+            e.rethrowFatal()
+            MailsUiState.Error(userMessageFor(e))
+        }
     }
 
     /** Consulta qué está sin leer ahora (sin llamar a Claude); si falla, la pantalla usa lo guardado con el resumen. */

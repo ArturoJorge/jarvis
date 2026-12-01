@@ -78,4 +78,53 @@ class CalendarJsonTest {
         assertEquals("America/Argentina/Buenos_Aires", o["start"]!!.jsonObject["timeZone"]!!.jsonPrimitive.content)
         assertEquals("RRULE:FREQ=WEEKLY;BYDAY=FR;UNTIL=20260626", o["recurrence"]!!.jsonArray.single().jsonPrimitive.content)
     }
+
+    @Test
+    fun instance_has_seriesId_and_single_event_has_none() {
+        val json = """{"items":[{"id":"a_1","recurringEventId":"abc","summary":"X","start":{"dateTime":"2026-12-03T12:00:00Z"}},
+            {"id":"b","summary":"Y","start":{"date":"2026-12-04"}}]}"""
+        val (a, b) = parseEvents(json, zone)
+        assertEquals("abc", a.seriesId)
+        assertNull(b.seriesId)
+    }
+
+    @Test
+    fun parseEvent_single() {
+        val e = parseEvent("""{"id":"a","recurringEventId":"abc","summary":"X","start":{"date":"2026-12-04"}}""", zone)!!
+        assertEquals("a", e.id)
+        assertEquals("abc", e.seriesId)
+        assertNull(parseEvent("""{"id":"a","status":"cancelled","start":{"date":"2026-12-04"}}""", zone))
+    }
+
+    @Test
+    fun parseSeries_master() {
+        val json = """{"id":"abc","summary":"Gym","recurrence":["EXDATE:20261201","RRULE:FREQ=WEEKLY;BYDAY=MO"],
+            "start":{"dateTime":"2026-12-07T12:00:00Z"},"end":{"dateTime":"2026-12-07T13:30:00Z"}}"""
+        val s = parseSeries(json, zone)!!
+        assertEquals("RRULE:FREQ=WEEKLY;BYDAY=MO", s.rule)
+        assertEquals(LocalDate.of(2026, 12, 7), s.firstDate)
+        assertEquals(false, s.allDay)
+        assertEquals(LocalTime.of(9, 0), s.start)
+        assertEquals(LocalTime.of(10, 30), s.end)
+        assertEquals("Gym", s.title)
+        assertEquals(listOf("EXDATE:20261201", "RRULE:FREQ=WEEKLY;BYDAY=MO"), s.recurrence)
+        assertNull(parseSeries("""{"id":"x","summary":"Y","start":{"date":"2026-12-04"}}""", zone))
+    }
+
+    @Test
+    fun series_master_is_its_own_series() {
+        val e = parseEvent("""{"id":"abc","recurrence":["RRULE:FREQ=WEEKLY;BYDAY=MO"],"summary":"X","start":{"date":"2026-12-07"}}""", zone)!!
+        assertEquals("abc", e.seriesId)
+    }
+
+    @Test
+    fun multi_day_events_are_marked() {
+        fun allDay(end: String) = parseEvent("""{"id":"a","summary":"X","start":{"date":"2026-12-07"},"end":{"date":"$end"}}""", zone)!!.multiDay
+        assertEquals(false, allDay("2026-12-08"))
+        assertEquals(true, allDay("2026-12-12"))
+        val timed = """{"id":"a","summary":"X","start":{"dateTime":"2026-12-07T13:00:00Z"},"end":{"dateTime":"2026-12-09T15:00:00Z"}}"""
+        assertEquals(true, parseEvent(timed, zone)!!.multiDay)
+        val sameDay = """{"id":"a","summary":"X","start":{"dateTime":"2026-12-07T13:00:00Z"},"end":{"dateTime":"2026-12-07T15:00:00Z"}}"""
+        assertEquals(false, parseEvent(sameDay, zone)!!.multiDay)
+    }
 }

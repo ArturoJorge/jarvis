@@ -50,6 +50,14 @@ suspend fun generateDailySummary(
     val batch = prepareBatch(fetch(now.minusHours(24)))
     if (batch.isEmpty()) return null
     val summary = summarizer.summarize(batch, rules)
-    return DailySummary(summary, batch.map { SavedMail(it.id, it.threadId, it.from, it.subject, it.date.toString(), it.unread) }, now.toString())
-        .also { store.save(it) }
+    return DailySummary(summary, batch.toSaved(), now.toString()).also { store.save(it) }
 }
+
+/** Lista sin Claude (resumen especializado apagado): no guarda nada. */
+fun simpleDaily(mails: List<MailItem>, now: ZonedDateTime): DailySummary? {
+    val batch = prepareBatch(mails)
+    if (batch.isEmpty()) return null
+    return DailySummary(MailSummary("", emptyList()), batch.toSaved(), now.toString())
+}
+
+private fun List<MailItem>.toSaved() = map { SavedMail(it.id, it.threadId, it.from, it.subject, it.date.toString(), it.unread) }

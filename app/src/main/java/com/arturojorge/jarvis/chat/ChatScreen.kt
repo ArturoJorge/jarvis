@@ -1,6 +1,10 @@
 package com.arturojorge.jarvis.chat
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.res.painterResource
+import com.arturojorge.jarvis.R
+import com.arturojorge.jarvis.voice.VoiceInput
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,7 +24,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,16 +51,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es"))
-private val shortDay = DateTimeFormatter.ofPattern("EEE d/M", Locale.forLanguageTag("es"))
 private val DAY_CHIPS = listOf("L", "M", "M", "J", "V", "S", "D")
 
 /** La conversación: mensajes y tarjetas. Se muestra expandida dentro del inicio. */
 @Composable
 fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
     val items by vm.items.collectAsState()
-    val busy by vm.busy.collectAsState()
+    val live by vm.live.collectAsState()
     val list = rememberLazyListState()
-    LaunchedEffect(items.size) { if (items.isNotEmpty()) list.animateScrollToItem(items.lastIndex) }
+    val count = items.size + if (live != null) 1 else 0
+    // Offset enorme: LazyList lo recorta y deja el final del último ítem visible; no pelea con el dedo del usuario.
+    LaunchedEffect(count, live) { if (count > 0 && !list.isScrollInProgress) list.scrollToItem(count - 1, Int.MAX_VALUE) }
     Column(modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->
@@ -74,21 +78,33 @@ fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            live?.let { text -> item { Text(text, Modifier.padding(horizontal = 16.dp)) } }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
-/** Caja fija abajo del inicio. Deja lugar a la derecha para el micrófono (más adelante). */
+/** Caja fija abajo del inicio, con micrófono si [voice] está disponible. */
 @Composable
-fun ChatInput(vm: ChatViewModel, onSent: () -> Unit) {
+fun ChatInput(vm: ChatViewModel, voice: VoiceInput?, onMic: () -> Unit, onSent: () -> Unit) {
     val busy by vm.busy.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
+    val listening = voice?.listening == true
     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Pregúntale a Jarvis") })
+        OutlinedTextField(
+            if (listening) voice.partial else input, { input = it }, Modifier.weight(1f),
+            readOnly = listening, placeholder = { Text("Pregúntale a Jarvis") },
+        )
+        if (voice != null && voice.available) {
+            IconButton(onClick = onMic, enabled = listening || !busy, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_mic), contentDescription = if (listening) "Dejar de escuchar" else "Hablar",
+                    tint = if (listening) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
+        }
         IconButton(
             onClick = { vm.send(input); input = ""; onSent() },
-            enabled = !busy && input.isNotBlank(),
+            enabled = !busy && !listening && input.isNotBlank(),
             modifier = Modifier.size(48.dp),
         ) {
             Icon(Icons.Default.Send, contentDescription = "Enviar")
@@ -106,6 +122,8 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                 when (p) {
                     is EventProposal -> EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
                     is TaskProposal -> TaskEditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
+                    is EventChangeProposal -> EditForm(p.updated, lockDate = p.fromToday, allowRepeat = false, onCancel = { editing = false }) { vm.edit(card, p.copy(updated = it)) }
+                    is EventDeleteProposal -> Unit // el borrado no se edita
                 }
                 return@Column
             }
@@ -117,14 +135,29 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                     p.notes?.let { Text(it) }
                 }
                 is EventProposal -> EventSummary(p)
+                is EventChangeProposal -> {
+                    Text(changeSummary(p))
+                    if (p.fromToday) Text("Las fechas pasadas no cambian.")
+                }
+                is EventDeleteProposal -> {
+                    Text(deleteSummary(p))
+                    if (p.fromToday) Text("Las fechas pasadas no cambian.")
+                }
             }
             when (card.status) {
-                CardStatus.CONFIRMED -> Text(if (p is TaskProposal) "Agregada a tus tareas ✓" else "Agregado a tu calendario ✓")
+                CardStatus.CONFIRMED -> Text(
+                    when (p) {
+                        is TaskProposal -> "Agregada a tus tareas ✓"
+                        is EventChangeProposal -> "Cambiado en tu calendario ✓"
+                        is EventDeleteProposal -> "Borrado de tu calendario ✓"
+                        is EventProposal -> "Agregado a tu calendario ✓"
+                    },
+                )
                 CardStatus.DISCARDED -> Text("Descartado")
                 CardStatus.PENDING, CardStatus.SAVING -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val enabled = card.status == CardStatus.PENDING
                     Button(onClick = { vm.confirm(card) }, enabled = enabled) { Text("Confirmar") }
-                    OutlinedButton(onClick = { editing = true }, enabled = enabled) { Text("Editar") }
+                    if (p !is EventDeleteProposal) OutlinedButton(onClick = { editing = true }, enabled = enabled) { Text("Editar") }
                     TextButton(onClick = { vm.discard(card) }, enabled = enabled) { Text("Descartar") }
                 }
             }
@@ -149,7 +182,7 @@ private fun EventSummary(p: EventProposal) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditForm(p: EventProposal, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
+private fun EditForm(p: EventProposal, lockDate: Boolean = false, allowRepeat: Boolean = true, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
     var title by remember { mutableStateOf(p.title) }
     var date by remember { mutableStateOf(p.date.toString()) }
     var start by remember { mutableStateOf(p.start?.toString().orEmpty()) }
@@ -160,20 +193,22 @@ private fun EditForm(p: EventProposal, onCancel: () -> Unit, onSave: (EventPropo
     var until by remember { mutableStateOf(p.repeat?.until?.toString().orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     OutlinedTextField(title, { title = it }, label = { Text("Título") })
-    OutlinedTextField(date, { date = it }, label = { Text("Fecha (aaaa-mm-dd)") })
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Todo el día", Modifier.weight(1f))
-        Switch(allDay, { allDay = it })
+    if (!lockDate) {
+        OutlinedTextField(date, { date = it }, label = { Text("Fecha (aaaa-mm-dd)") })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Todo el día", Modifier.weight(1f))
+            Switch(allDay, { allDay = it })
+        }
     }
     if (!allDay) {
         OutlinedTextField(start, { start = it }, label = { Text("Inicio (HH:mm)") })
         OutlinedTextField(end, { end = it }, label = { Text("Fin (HH:mm)") })
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (allowRepeat) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Se repite", Modifier.weight(1f))
         Switch(repeats, { repeats = it })
     }
-    if (repeats) {
+    if (repeats && allowRepeat) {
         // FlowRow: siete chips no entran en una fila en teléfonos angostos.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             DayOfWeek.entries.forEach { d ->

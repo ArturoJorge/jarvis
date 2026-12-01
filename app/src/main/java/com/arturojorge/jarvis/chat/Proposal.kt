@@ -8,6 +8,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,6 +25,40 @@ data class EventProposal(
     val description: String?,
     val repeat: Repeat? = null,
 ) : Proposal
+
+/** Lo que el usuario ve hoy de un evento, para el texto de la tarjeta de cambio o borrado. */
+data class EventRef(
+    val eventId: String,
+    val seriesId: String?,
+    val title: String,
+    val allDay: Boolean,
+    val date: LocalDate,
+    val start: LocalTime?,
+    val end: LocalTime?,
+)
+
+/** [fromToday]: el evento es parte de una serie y el cambio vale desde hoy. */
+data class EventChangeProposal(val target: EventRef, val updated: EventProposal, val fromToday: Boolean) : Proposal
+
+data class EventDeleteProposal(val target: EventRef, val fromToday: Boolean) : Proposal
+
+val shortDay: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d/M", Locale.forLanguageTag("es"))
+
+private fun whenText(allDay: Boolean, date: LocalDate, start: LocalTime?, end: LocalTime?) =
+    if (allDay) "${date.format(shortDay)} · Todo el día" else "${date.format(shortDay)} · $start–$end"
+
+private fun EventRef.whenText() = whenText(allDay, date, start, end)
+
+private fun seriesPrefix(fromToday: Boolean) = if (fromToday) "Desde hoy: " else ""
+
+fun changeSummary(p: EventChangeProposal): String {
+    val u = p.updated
+    return "${seriesPrefix(p.fromToday)}Cambiar: ${p.target.title} · ${p.target.whenText()} → ${whenText(u.allDay, u.date, u.start, u.end)}"
+}
+
+fun deleteSummary(p: EventDeleteProposal) =
+    if (p.fromToday) "Borrar la serie desde hoy: ${p.target.title} · ${p.target.whenText()} (todas las fechas siguientes)"
+    else "Borrar: ${p.target.title} · ${p.target.whenText()}"
 
 /** Tarea (entrega) de Google Tasks; Tasks solo guarda la fecha. */
 data class TaskProposal(val title: String, val due: LocalDate, val notes: String?) : Proposal

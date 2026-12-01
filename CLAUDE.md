@@ -16,4 +16,6 @@ Diseño: `docs/superpowers/specs/2026-11-29-jarvis-android-design.md`.
 
 ## Graphify
 
-- Usar la skill **graphify** durante el desarrollo para entender el código: si existe `graphify-out/`, consultarlo antes de explorar archivos a mano, y actualizar el grafo después de cambios grandes de estructura.
+- **Obligatorio en cualquier chat de este proyecto:** antes de responder preguntas sobre el código o de empezar cualquier cambio, revisar el grafo de graphify: leer `graphify-out/GRAPH_REPORT.md` y usar la skill **graphify** (`/graphify query`, `path`, `explain`) para ubicar lo relevante, en vez de explorar archivos a mano. Si `graphify-out/` no existe (está en `.gitignore`), generarlo primero con `/graphify`.
+- Actualizar el grafo (`/graphify --update`) al terminar cualquier cambio que agregue, mueva o borre archivos, o que cambie la estructura del código o los documentos.
+- El estado de lo implementado está en la sección "Estado de implementación" del documento de diseño.

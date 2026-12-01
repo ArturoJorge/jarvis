@@ -12,6 +12,10 @@ const val THINKING_ENERGY = 0.6f
 const val ANSWERING_ENERGY = 0.45f
 const val PULSE_ENERGY = 1f
 
+/** Escuchando: el círculo crece hasta un 30 % y se agita más cuanto más fuerte hablas ([level] 0..1). */
+fun listeningScale(level: Float): Float = 1f + 0.3f * level.coerceIn(0f, 1f)
+fun listeningEnergy(level: Float): Float = 0.4f + 0.6f * level.coerceIn(0f, 1f)
+
 /** Multiplicador del radio en [angle]; sin energía es un círculo exacto. */
 fun orbRadius(angle: Float, time: Float, energy: Float): Float {
     val e = energy.coerceIn(0f, 1f)

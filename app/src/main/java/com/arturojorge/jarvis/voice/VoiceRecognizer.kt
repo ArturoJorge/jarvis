@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -77,6 +78,8 @@ class VoiceInput internal constructor(val available: Boolean) {
     var listening by mutableStateOf(false); private set
     var level by mutableFloatStateOf(0f); private set
     var partial by mutableStateOf(""); private set
+    /** Sube con cada texto parcial nuevo: hace latir el círculo aunque el reconocedor no informe el volumen. */
+    var partials by mutableIntStateOf(0); private set
     var error by mutableStateOf<String?>(null); private set
 
     internal var recognizer: VoiceRecognizer? = null
@@ -84,7 +87,7 @@ class VoiceInput internal constructor(val available: Boolean) {
     internal var create: (() -> VoiceRecognizer)? = null
 
     internal val listener = object : VoiceRecognizer.Listener {
-        override fun onPartial(text: String) { if (listening) partial = text }
+        override fun onPartial(text: String) { if (listening && text != partial) { partial = text; partials++ } }
         override fun onLevel(level: Float) { if (listening) this@VoiceInput.level = level }
         override fun onFinal(text: String?) {
             if (!listening) return

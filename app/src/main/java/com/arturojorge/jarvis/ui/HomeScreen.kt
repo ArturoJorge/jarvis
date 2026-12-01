@@ -93,7 +93,7 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     Column(Modifier.fillMaxSize()) {
         if (expanded) {
-            JarvisOrb(orbState(busy, live, voice.listening), pulses, Modifier.fillMaxWidth().height(96.dp).padding(vertical = 8.dp), level = voice.level)
+            JarvisOrb(orbState(busy, live, voice.listening), if (voice.listening) voice.partials.toLong() else pulses, Modifier.fillMaxWidth().height(96.dp).padding(vertical = 8.dp), level = voice.level)
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(dayState.summaryLine().orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { expandedPref = false }) { Text("Cerrar") }

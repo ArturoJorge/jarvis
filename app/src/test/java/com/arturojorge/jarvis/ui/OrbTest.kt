@@ -27,4 +27,12 @@ class OrbTest {
         val d = orbPathData(54f, 54f, 24f, 0f, points = 4)
         assertEquals("M78.00,54.00 L54.00,78.00 L30.00,54.00 L54.00,30.00 Z", d)
     }
+
+    @Test fun listening_grows_with_voice() {
+        assertEquals(1f, listeningScale(0f), 1e-6f)
+        assertEquals(1.3f, listeningScale(1f), 1e-6f)
+        assertEquals(1.3f, listeningScale(4f), 1e-6f)
+        assertEquals(0.4f, listeningEnergy(0f), 1e-6f)
+        assertEquals(1f, listeningEnergy(1f), 1e-6f)
+    }
 }

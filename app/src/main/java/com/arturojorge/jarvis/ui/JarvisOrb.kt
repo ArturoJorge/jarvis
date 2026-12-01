@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -41,15 +42,17 @@ fun JarvisOrb(state: OrbState, pulses: Long, modifier: Modifier = Modifier, leve
             OrbState.IDLE -> IDLE_ENERGY
             OrbState.THINKING -> THINKING_ENERGY
             OrbState.ANSWERING -> ANSWERING_ENERGY
-            OrbState.LISTENING -> level
+            OrbState.LISTENING -> listeningEnergy(0f)
         }
         energy.animateTo(target, tween(400))
     }
-    LaunchedEffect(level) { if (motion && state == OrbState.LISTENING) energy.snapTo(level) }
+    // El volumen llega a saltos (~10 por segundo): se suaviza para que el tamaño no tiemble.
+    val voice = remember { Animatable(0f) }
+    LaunchedEffect(level, state, motion) { voice.animateTo(if (motion && state == OrbState.LISTENING) level else 0f, tween(120)) }
     LaunchedEffect(pulses) {
-        if (motion && state == OrbState.ANSWERING) {
+        if (motion && (state == OrbState.ANSWERING || state == OrbState.LISTENING)) {
             energy.snapTo(PULSE_ENERGY)
-            energy.animateTo(ANSWERING_ENERGY, tween(300))
+            energy.animateTo(if (state == OrbState.LISTENING) listeningEnergy(0f) else ANSWERING_ENERGY, tween(300))
         }
     }
     LaunchedEffect(motion) {
@@ -65,13 +68,14 @@ fun JarvisOrb(state: OrbState, pulses: Long, modifier: Modifier = Modifier, leve
     val color = MaterialTheme.colorScheme.primary
     Canvas(modifier.semantics { contentDescription = orbDescription(state) }) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        // Deja sitio al halo (1,25×) y a la deformación (+8 %) dentro del lienzo.
+        // Deja sitio al halo (1,25×) y a la deformación (+8 %); al escuchar crece y puede salir del lienzo (no se recorta).
         val base = min(size.width, size.height) / 2f / 1.25f / 1.08f
-        val breath = if (motion) breathScale(time) else 1f
+        val breath = (if (motion) breathScale(time) else 1f) * listeningScale(voice.value)
+        val e = if (state == OrbState.LISTENING) max(energy.value, listeningEnergy(voice.value)) else energy.value
         val path = Path()
         for (i in 0 until POINTS) {
             val angle = 2f * PI.toFloat() * i / POINTS
-            val r = orbRadius(angle, time, energy.value) * breath * base
+            val r = orbRadius(angle, time, e) * breath * base
             val x = center.x + r * cos(angle)
             val y = center.y + r * sin(angle)
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)

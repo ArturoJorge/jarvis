@@ -30,11 +30,20 @@ class ChatViewModelTest {
     private val proposal = EventProposal("Dentista", false, LocalDate.of(2026, 12, 3), LocalTime.of(17, 0), LocalTime.of(18, 0), null)
     private val gate = CompletableDeferred<Unit>()
     private var creates = 0
+    private var changes = 0
+    private var deletes = 0
+    private var changeFailure: Throwable? = null
     private val calendar = object : CalendarRepository {
         override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
         override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
-        override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
-        override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
+        override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) {
+            changes++
+            changeFailure?.let { throw it }
+        }
+        override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) {
+            deletes++
+            changeFailure?.let { throw it }
+        }
         override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = emptyList<com.arturojorge.jarvis.calendar.CalendarEvent>()
         override suspend fun createEvent(p: EventProposal) {
             creates++
@@ -143,5 +152,47 @@ class ChatViewModelTest {
         assertEquals(listOf("TP"), createdTasks)
         assertEquals(0, creates)
         assertEquals(CardStatus.CONFIRMED, vm.card().status)
+    }
+
+    private val ref = EventRef("e1", null, "Reunión", false, LocalDate.of(2026, 12, 1), LocalTime.of(10, 0), LocalTime.of(11, 0))
+    private fun vmWith(p: Proposal): ChatViewModel {
+        val e = object : ChatEngine({ null }, ChatTools(calendar, rules, zone), SettingsStore(inMemoryDataStore()), { ZonedDateTime.now(zone) }) {
+            override suspend fun send(history: List<MessageParam>, userText: String, onText: (String) -> Unit) =
+                ChatTurn(history, listOf(ChatItem.ProposalCard(p, CardStatus.PENDING)))
+        }
+        return ChatViewModel(e, calendar, tasks, rules).also { it.send("x") }
+    }
+
+    @Test fun confirm_change_calls_repo_and_confirms() {
+        val vm = vmWith(EventChangeProposal(ref, proposal, false))
+        val c = vm.card()
+        vm.confirm(c); vm.confirm(c)
+        assertEquals(1, changes)
+        assertEquals(CardStatus.CONFIRMED, vm.card().status)
+    }
+
+    @Test fun confirm_delete_calls_repo() {
+        val vm = vmWith(EventDeleteProposal(ref, false))
+        vm.confirm(vm.card())
+        assertEquals(1, deletes)
+        assertEquals(CardStatus.CONFIRMED, vm.card().status)
+    }
+
+    @Test fun confirm_change_gone_event_returns_to_pending_with_note() {
+        changeFailure = com.arturojorge.jarvis.google.GoogleHttpException(404)
+        val vm = vmWith(EventChangeProposal(ref, proposal, false))
+        vm.confirm(vm.card())
+        assertEquals(CardStatus.PENDING, vm.card().status)
+        assertEquals(ChatItem.ErrorNote("Ese evento ya no existe."), vm.items.value.last())
+    }
+
+    @Test fun confirm_delete_other_error_and_auth_texts() {
+        changeFailure = java.io.IOException("x")
+        val vm = vmWith(EventDeleteProposal(ref, false))
+        vm.confirm(vm.card())
+        assertEquals(ChatItem.ErrorNote("No se pudo borrar el evento. Revisa tu conexión."), vm.items.value.last())
+        changeFailure = com.arturojorge.jarvis.google.AuthRequiredException(null)
+        vm.confirm(vm.card())
+        assertEquals(ChatItem.ErrorNote("Reconecta Google en Ajustes."), vm.items.value.last())
     }
 }

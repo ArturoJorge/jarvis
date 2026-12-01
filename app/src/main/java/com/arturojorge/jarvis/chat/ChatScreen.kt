@@ -51,7 +51,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es"))
-private val shortDay = DateTimeFormatter.ofPattern("EEE d/M", Locale.forLanguageTag("es"))
 private val DAY_CHIPS = listOf("L", "M", "M", "J", "V", "S", "D")
 
 /** La conversación: mensajes y tarjetas. Se muestra expandida dentro del inicio. */
@@ -123,7 +122,8 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                 when (p) {
                     is EventProposal -> EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
                     is TaskProposal -> TaskEditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
-                    is EventChangeProposal, is EventDeleteProposal -> Unit // placeholder: la tarjeta llega en una tarea posterior
+                    is EventChangeProposal -> EditForm(p.updated, lockDate = p.fromToday, onCancel = { editing = false }) { vm.edit(card, p.copy(updated = it)) }
+                    is EventDeleteProposal -> Unit // el borrado no se edita
                 }
                 return@Column
             }
@@ -135,15 +135,29 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                     p.notes?.let { Text(it) }
                 }
                 is EventProposal -> EventSummary(p)
-                is EventChangeProposal, is EventDeleteProposal -> Text("Cambio pendiente") // placeholder
+                is EventChangeProposal -> {
+                    Text(changeSummary(p))
+                    if (p.fromToday) Text("Las fechas pasadas no cambian.")
+                }
+                is EventDeleteProposal -> {
+                    Text(deleteSummary(p))
+                    if (p.fromToday) Text("Las fechas pasadas no cambian.")
+                }
             }
             when (card.status) {
-                CardStatus.CONFIRMED -> Text(if (p is TaskProposal) "Agregada a tus tareas ✓" else "Agregado a tu calendario ✓")
+                CardStatus.CONFIRMED -> Text(
+                    when (p) {
+                        is TaskProposal -> "Agregada a tus tareas ✓"
+                        is EventChangeProposal -> "Cambiado en tu calendario ✓"
+                        is EventDeleteProposal -> "Borrado de tu calendario ✓"
+                        is EventProposal -> "Agregado a tu calendario ✓"
+                    },
+                )
                 CardStatus.DISCARDED -> Text("Descartado")
                 CardStatus.PENDING, CardStatus.SAVING -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val enabled = card.status == CardStatus.PENDING
                     Button(onClick = { vm.confirm(card) }, enabled = enabled) { Text("Confirmar") }
-                    OutlinedButton(onClick = { editing = true }, enabled = enabled) { Text("Editar") }
+                    if (p !is EventDeleteProposal) OutlinedButton(onClick = { editing = true }, enabled = enabled) { Text("Editar") }
                     TextButton(onClick = { vm.discard(card) }, enabled = enabled) { Text("Descartar") }
                 }
             }
@@ -168,7 +182,7 @@ private fun EventSummary(p: EventProposal) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditForm(p: EventProposal, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
+private fun EditForm(p: EventProposal, lockDate: Boolean = false, onCancel: () -> Unit, onSave: (EventProposal) -> Unit) {
     var title by remember { mutableStateOf(p.title) }
     var date by remember { mutableStateOf(p.date.toString()) }
     var start by remember { mutableStateOf(p.start?.toString().orEmpty()) }
@@ -179,20 +193,22 @@ private fun EditForm(p: EventProposal, onCancel: () -> Unit, onSave: (EventPropo
     var until by remember { mutableStateOf(p.repeat?.until?.toString().orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     OutlinedTextField(title, { title = it }, label = { Text("Título") })
-    OutlinedTextField(date, { date = it }, label = { Text("Fecha (aaaa-mm-dd)") })
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Todo el día", Modifier.weight(1f))
-        Switch(allDay, { allDay = it })
+    if (!lockDate) {
+        OutlinedTextField(date, { date = it }, label = { Text("Fecha (aaaa-mm-dd)") })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Todo el día", Modifier.weight(1f))
+            Switch(allDay, { allDay = it })
+        }
     }
     if (!allDay) {
         OutlinedTextField(start, { start = it }, label = { Text("Inicio (HH:mm)") })
         OutlinedTextField(end, { end = it }, label = { Text("Fin (HH:mm)") })
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (!lockDate) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Se repite", Modifier.weight(1f))
         Switch(repeats, { repeats = it })
     }
-    if (repeats) {
+    if (repeats && !lockDate) {
         // FlowRow: siete chips no entran en una fila en teléfonos angostos.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             DayOfWeek.entries.forEach { d ->

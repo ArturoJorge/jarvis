@@ -8,6 +8,7 @@ import com.arturojorge.jarvis.calendar.CalendarRepository
 import com.arturojorge.jarvis.claude.rethrowFatal
 import com.arturojorge.jarvis.claude.userMessageFor
 import com.arturojorge.jarvis.google.AuthRequiredException
+import com.arturojorge.jarvis.google.GoogleHttpException
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +69,8 @@ class ChatViewModel(
                 when (val p = card.proposal) {
                     is EventProposal -> calendar.createEvent(p)
                     is TaskProposal -> tasks.create(p.title, p.due, p.notes)
-                    is EventChangeProposal, is EventDeleteProposal -> error("Confirmar cambios llega en una tarea posterior")
+                    is EventChangeProposal -> calendar.changeEvent(p)
+                    is EventDeleteProposal -> calendar.deleteEvent(p)
                 }
                 replace(saving, saving.copy(status = CardStatus.CONFIRMED))
                 return@launch
@@ -76,7 +78,14 @@ class ChatViewModel(
                 "Reconecta Google en Ajustes."
             } catch (e: Throwable) {
                 e.rethrowFatal()
-                if (card.proposal is TaskProposal) "No se pudo crear la tarea. Revisa tu conexión." else "No se pudo crear el evento. Revisa tu conexión."
+                val gone = e is GoogleHttpException && (e.code == 404 || e.code == 410)
+                when {
+                    gone && (card.proposal is EventChangeProposal || card.proposal is EventDeleteProposal) -> "Ese evento ya no existe."
+                    card.proposal is TaskProposal -> "No se pudo crear la tarea. Revisa tu conexión."
+                    card.proposal is EventChangeProposal -> "No se pudo cambiar el evento. Revisa tu conexión."
+                    card.proposal is EventDeleteProposal -> "No se pudo borrar el evento. Revisa tu conexión."
+                    else -> "No se pudo crear el evento. Revisa tu conexión."
+                }
             }
             _items.update { l -> l.map { if (it === saving) card else it } + ChatItem.ErrorNote(note) }
         }

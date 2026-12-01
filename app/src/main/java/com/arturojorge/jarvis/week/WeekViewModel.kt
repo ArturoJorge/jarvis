@@ -27,6 +27,7 @@ sealed interface WeekUiState {
         val total: Double,
         val eventsByDay: Map<LocalDate, List<CalendarEvent>>,
         val tasks: TasksSection,
+        val limit: Int = 6,
     ) : WeekUiState
     data class NeedsGoogle(val consent: PendingIntent?) : WeekUiState
     data class Error(val message: String) : WeekUiState
@@ -40,6 +41,8 @@ sealed interface TasksSection {
 class WeekViewModel(
     private val calendar: CalendarRepository,
     private val tasks: TasksRepository,
+    /** Límite de horas por día de Ajustes; se relee en cada refresh. */
+    private val limit: suspend () -> Int = { 6 },
     private val clock: () -> ZonedDateTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WeekUiState>(WeekUiState.Loading)
@@ -101,7 +104,7 @@ class WeekViewModel(
                 val events = calendar.listEvents(from, from.plusDays(7))
                 val hours = hoursPerDay(events, start, now.zone)
                 if (_selectedDay.value !in start..start.plusDays(6)) _selectedDay.value = now.toLocalDate()
-                WeekUiState.Ready(hours, hours.values.sum(), eventsPerDay(events, start, now.zone), loadTasks(now.toLocalDate(), start))
+                WeekUiState.Ready(hours, hours.values.sum(), eventsPerDay(events, start, now.zone), loadTasks(now.toLocalDate(), start), limit())
             } catch (e: AuthRequiredException) {
                 WeekUiState.NeedsGoogle(e.consent)
             } catch (e: Throwable) {

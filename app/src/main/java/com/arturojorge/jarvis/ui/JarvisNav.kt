@@ -1,5 +1,6 @@
 package com.arturojorge.jarvis.ui
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -90,7 +91,7 @@ fun JarvisNav() {
             }
             composable("week") {
                 val vm: WeekViewModel = viewModel(factory = viewModelFactory {
-                    initializer { WeekViewModel(c.calendarRepository, c.tasksRepository) { ZonedDateTime.now() } }
+                    initializer { WeekViewModel(c.calendarRepository, c.tasksRepository, { c.settingsStore.settings.first().dailyLimitHours }) { ZonedDateTime.now() } }
                 })
                 WeekScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }

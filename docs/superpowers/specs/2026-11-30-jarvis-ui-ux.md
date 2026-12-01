@@ -137,7 +137,7 @@ Implementación prevista: `Canvas`, igual que la línea del día. Sin librería 
 
 - *(Cerrada, decidido por el usuario)* **Inicio según la hora**: la pantalla de inicio muestra *Hoy* hasta las 17:00 y *Mañana* desde el atardecer. Se implementa con la navegación nueva (parte 2).
 - *(Cerrada)* **Fuente**: Instrument Sans empaquetada.
-- **Entregas (Google Tasks)**: el diseño de Semana es anterior a Tasks; hay que ubicar "Entregas de la semana" en la pantalla nueva.
+- *(Cerrada)* **Entregas (Google Tasks)**: van al final de Semana, debajo del día elegido.
 
 ## Etapas de implementación
 
@@ -145,7 +145,7 @@ Implementación prevista: `Canvas`, igual que la línea del día. Sin librería 
 2a. **Estructura** — hecho (rama `ux`): barra **Inicio · Mails · Semana** (sin pestaña Chat). Inicio muestra *Hoy* (desde el inicio del día hasta las 17:00: "Te quedan N eventos", eventos que no terminaron, el actual marcado "ahora", sin alarma) o *Mañana* (desde las 17:00: "Mañana tienes X h ocupadas", alarma sugerida y eventos). Caja "Pregúntale a Jarvis" fija abajo; al enviar, la conversación se expande sobre Inicio con una línea de resumen del día y "Cerrar" (o Atrás); "Seguir la conversación" la reabre. Toda conversación se expande (la respuesta en línea para preguntas cortas queda para 2b).
 2b. **Línea del día** — hecho (rama `ux`), *a ritmo fijo* (decidido por el usuario): de 6:00 a 24:00 en tramos de 15 min, mesetas más altas donde se superponen eventos (hasta 3), día completo aunque ya haya pasado; rayita de "ahora" en color de alerta solo en Hoy; etiquetas 6 · 12 · 18 · 24; descripción para TalkBack ("Hoy: 2 eventos, de 9:00 a 18:00"). En Inicio va en **una tarjeta debajo de la agenda** (decidido por el usuario al verla; reemplaza la posición arriba del boceto). En el chat expandido queda chica arriba. Mientras el chat espera la respuesta ondula con intensidad constante y al terminar vuelve en ~1,5 s; sin ondas si las animaciones del sistema están desactivadas. **Pendiente**: streaming real para que la onda siga la velocidad de las palabras (la línea ya recibe solo "activo/inactivo"; pasar a un nivel de actividad es un cambio chico).
 3. **Mails** — hecho (rama `ux`). *(Decidido por el usuario)* Primero **Sin leer**: los urgentes en tarjeta (superficie con franja de alerta; remitente · hora o "ayer", asunto, resumen corto y "Es urgente: …") y el resto como filas. Después el **Resumen general**. Abajo **Leídos**: filas simples (un urgente ya leído conserva un punto de alerta), solo 5 y "Ver N más". Qué está leído se consulta a Gmail al abrir la pestaña (un pedido sin Claude); si falla, se usa el estado guardado con el resumen. "Resumen de las HH:MM" y Actualizar en una fila arriba.
-4. Semana: mapa de ocupación y límite por día, con las entregas.
+4. **Semana** — hecho (rama `ux`). Frase resumen ("23,5 h · el miércoles pasa tu límite"); **mapa** de 7:00 a 22:00 con los bloques ocupados en acento y hoy recuadrado; **horas por día** con línea punteada en el límite (Ajustes → "Límite de horas por día", 6 h por defecto, 1 a 16) y barras que lo pasan en alerta; tocar un día en el mapa o en las barras muestra sus eventos; **Entregas de la semana** al final. TalkBack por columna y por barra.
 
 ## Referencia visual
 

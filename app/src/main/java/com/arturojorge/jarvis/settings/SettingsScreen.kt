@@ -109,6 +109,20 @@ fun SettingsScreen(vm: SettingsViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
 
+        var limit by remember(s.dailyLimitHours) { mutableStateOf(s.dailyLimitHours.toString()) }
+        OutlinedTextField(
+            limit,
+            {
+                limit = it
+                it.toIntOrNull()?.takeIf { h -> h in 1..16 }
+                    ?.let { h -> scope.launch { vm.settings.update { c -> c.copy(dailyLimitHours = h) } } }
+            },
+            Modifier.fillMaxWidth(), label = { Text("Límite de horas por día") }, singleLine = true,
+            isError = limit.toIntOrNull()?.let { it in 1..16 } != true,
+            supportingText = { Text("La pestaña Semana marca los días que lo pasan (1 a 16 h)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+
         TimeRow("Aviso de la noche", s.notifyAt) { t ->
             app.appScope.launch { vm.settings.update { it.copy(notifyAt = t) }; scheduleEvening(context.applicationContext, t) }
         }

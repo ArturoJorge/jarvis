@@ -17,6 +17,8 @@ data class Settings(
     val model: String = "claude-haiku-5-5",
     val morningMails: Boolean = true,
     val theme: ThemeChoice = ThemeChoice.AUTO,
+    /** Horas ocupadas por día a partir de las cuales la pestaña Semana marca el día. */
+    val dailyLimitHours: Int = 6,
 )
 
 /** AUTO = según la hora; SYSTEM = Material You (Android 12+); el resto, un tema fijo. */
@@ -29,6 +31,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     private val model = stringPreferencesKey("model")
     private val morningMails = booleanPreferencesKey("morning_mails")
     private val theme = stringPreferencesKey("theme")
+    private val limit = intPreferencesKey("daily_limit_hours")
 
     private fun read(p: Preferences): Settings {
         val d = Settings()
@@ -39,6 +42,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             p[model] ?: d.model,
             p[morningMails] ?: d.morningMails,
             ThemeChoice.entries.firstOrNull { it.name == p[theme] } ?: d.theme,
+            p[limit] ?: d.dailyLimitHours,
         )
     }
 
@@ -53,6 +57,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             p[model] = s.model
             p[morningMails] = s.morningMails
             p[theme] = s.theme.name
+            p[limit] = s.dailyLimitHours
         }
     }
 }

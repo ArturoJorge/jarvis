@@ -164,4 +164,16 @@ class WeekViewModelTest {
         gate.complete(Unit)
         assertEquals(TasksSection.Loaded(listOf(tp)), (v.state.value as WeekUiState.Ready).tasks)
     }
+
+    @Test fun ready_carries_daily_limit() {
+        val v = WeekViewModel(
+            object : CalendarRepository {
+                override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = emptyList<CalendarEvent>()
+                override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
+            },
+            FakeTasks(),
+            limit = { 8 },
+        ) { thursday }
+        assertEquals(8, (v.state.value as WeekUiState.Ready).limit)
+    }
 }

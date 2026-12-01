@@ -29,4 +29,11 @@ class SettingsStoreTest {
         ds.edit { it[stringPreferencesKey("theme")] = "NEON" }
         assertEquals(ThemeChoice.AUTO, SettingsStore(ds).settings.first().theme)
     }
+
+    @Test fun daily_limit_defaults_to_six_and_persists() = runTest {
+        val store = SettingsStore(inMemoryDataStore())
+        assertEquals(6, store.settings.first().dailyLimitHours)
+        store.update { it.copy(dailyLimitHours = 8) }
+        assertEquals(8, store.settings.first().dailyLimitHours)
+    }
 }

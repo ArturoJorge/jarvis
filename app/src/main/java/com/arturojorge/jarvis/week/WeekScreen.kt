@@ -1,5 +1,7 @@
 package com.arturojorge.jarvis.week
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import java.time.ZoneId
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
@@ -62,11 +64,14 @@ private val es = Locale.forLanguageTag("es")
 
 private fun fmt(h: Double) = String.format(es, "%.1f", h)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekScreen(vm: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by vm.state.collectAsState()
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose {} }
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.refresh() }
+    val refreshing by vm.refreshing.collectAsState()
+    PullToRefreshBox(refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (val s = state) {
             WeekUiState.Loading -> Text("Cargando…")
@@ -96,6 +101,7 @@ fun WeekScreen(vm: WeekViewModel, onOpenSettings: () -> Unit) {
                 WeekTasks(s.tasks, taskError, vm::complete)
             }
         }
+    }
     }
 }
 

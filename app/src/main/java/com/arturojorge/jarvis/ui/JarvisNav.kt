@@ -1,7 +1,8 @@
 package com.arturojorge.jarvis.ui
 
-import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
@@ -16,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,12 +37,10 @@ import com.arturojorge.jarvis.tomorrow.TomorrowViewModel
 import com.arturojorge.jarvis.week.WeekScreen
 import com.arturojorge.jarvis.week.WeekViewModel
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
-private val tabs = listOf("tomorrow" to "Inicio", "mails" to "Mails", "week" to "Semana")
-private val tabIcons = mapOf(
-    "tomorrow" to Icons.Default.Home,
-    "mails" to Icons.Default.Email, "week" to Icons.Default.DateRange,
-)
+private val tabs = listOf("Inicio" to Icons.Default.Home, "Mails" to Icons.Default.Email, "Semana" to Icons.Default.DateRange)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,52 +48,63 @@ fun JarvisNav() {
     val c = (LocalContext.current.applicationContext as JarvisApp).container
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    // Las pestañas viven en un pager: se cambian tocando la barra o deslizando a los lados.
+    val pager = rememberPagerState { tabs.size }
+    val scope = rememberCoroutineScope()
+    val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Jarvis") }, actions = {
-                IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
-                    Icon(Icons.Default.Settings, contentDescription = "Ajustes")
-                }
+                IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, contentDescription = "Ajustes") }
             })
         },
         bottomBar = {
             NavigationBar {
-                tabs.forEach { (r, label) ->
+                tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
-                        selected = route == r, icon = { Icon(tabIcons.getValue(r), contentDescription = null) }, label = { Text(label) },
-                        onClick = { nav.navigate(r) { popUpTo("tomorrow") { saveState = true }; launchSingleTop = true; restoreState = true } },
+                        selected = route == "tabs" && pager.currentPage == i,
+                        icon = { Icon(icon, contentDescription = null) }, label = { Text(label) },
+                        onClick = {
+                            if (route != "tabs") nav.popBackStack("tabs", inclusive = false)
+                            scope.launch { pager.animateScrollToPage(i) }
+                        },
                     )
                 }
             }
         },
     ) { pad ->
-        NavHost(nav, "tomorrow", Modifier.padding(pad)) {
-            composable("tomorrow") {
-                val vm: TomorrowViewModel = viewModel(factory = viewModelFactory {
+        NavHost(nav, "tabs", Modifier.padding(pad)) {
+            composable("tabs") {
+                // Los ViewModels quedan en el destino "tabs": la conversación y lo cargado sobreviven al cambiar de pestaña o ir a Ajustes.
+                val home: TomorrowViewModel = viewModel(factory = viewModelFactory {
                     initializer { TomorrowViewModel(c.calendarRepository, c.settingsStore) { ZonedDateTime.now() } }
                 })
                 val chat: ChatViewModel = viewModel(factory = viewModelFactory {
                     initializer { ChatViewModel(c.chatEngine, c.calendarRepository, c.tasksRepository, c.urgencyRulesStore) }
                 })
-                HomeScreen(vm, chat) { nav.navigate("settings") { launchSingleTop = true } }
+                val mails: MailsViewModel = viewModel(factory = viewModelFactory {
+                    initializer {
+                        MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore, c.gmailRepository::unreadIds) {
+                            ZonedDateTime.now()
+                        }
+                    }
+                })
+                val week: WeekViewModel = viewModel(factory = viewModelFactory {
+                    initializer { WeekViewModel(c.calendarRepository, c.tasksRepository, { c.settingsStore.settings.first().dailyLimitHours }) { ZonedDateTime.now() } }
+                })
+                HorizontalPager(pager) { page ->
+                    when (page) {
+                        0 -> HomeScreen(home, chat, openSettings)
+                        1 -> MailsScreen(mails, openSettings)
+                        else -> WeekScreen(week, openSettings)
+                    }
+                }
             }
             composable("settings") {
                 val vm: SettingsViewModel = viewModel(factory = viewModelFactory {
                     initializer { SettingsViewModel(c.settingsStore, c.urgencyRulesStore, c.apiKeyStore, c.googleAuth) }
                 })
                 SettingsScreen(vm)
-            }
-            composable("mails") {
-                val vm: MailsViewModel = viewModel(factory = viewModelFactory {
-                    initializer { MailsViewModel(c.gmailRepository::recentInbox, c.mailSummarizer, c.urgencyRulesStore, c.dailySummaryStore, c.gmailRepository::unreadIds) { ZonedDateTime.now() } }
-                })
-                MailsScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
-            }
-            composable("week") {
-                val vm: WeekViewModel = viewModel(factory = viewModelFactory {
-                    initializer { WeekViewModel(c.calendarRepository, c.tasksRepository, { c.settingsStore.settings.first().dailyLimitHours }) { ZonedDateTime.now() } }
-                })
-                WeekScreen(vm) { nav.navigate("settings") { launchSingleTop = true } }
             }
         }
     }

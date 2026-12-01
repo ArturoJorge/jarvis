@@ -81,6 +81,8 @@ Implementación prevista: `enum` de periodos + función pura `LocalTime → peri
 | **Semana** | 1. Frase resumen ("27 h, el miércoles pasa tu límite") · 2. Mapa de cuándo estás ocupado · 3. Horas por día con tu límite | Semanas anteriores (v2) |
 | **Ajustes** | Tema · límite de horas por día · horas de los avisos · clave de Claude y conexión con Google · reglas de urgencia | — |
 
+**Gestos** *(decidido por el usuario)*: deslizar a los lados cambia de pestaña (las tres viven en un `HorizontalPager` sincronizado con la barra); deslizar hacia abajo actualiza Inicio y Semana sin tapar lo que se ve (indicador de Material 3). Mails no: actualizar ahí cuesta una llamada a la API y ya tiene su botón.
+
 ## Chat en la pestaña principal
 
 *(Decidido por el usuario)* La caja para hablar con Jarvis está **en la pestaña Mañana**, siempre visible abajo, sin cambiar de pantalla.

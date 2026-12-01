@@ -6,7 +6,7 @@ Todo corre en el teléfono: **no hay servidor**. Es un proyecto personal y de po
 
 ## Qué hace
 
-Tres pestañas, el chat dentro de Inicio y dos avisos:
+Tres pestañas, el chat dentro de Inicio y dos avisos. Se cambia de pestaña tocando la barra o **deslizando a los lados**, e Inicio y Semana se actualizan **deslizando hacia abajo**:
 
 | Pestaña | Qué muestra |
 |---|---|

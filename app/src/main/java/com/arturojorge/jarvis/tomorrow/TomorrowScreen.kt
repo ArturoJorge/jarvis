@@ -1,5 +1,7 @@
 package com.arturojorge.jarvis.tomorrow
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
@@ -34,12 +36,15 @@ import java.util.Locale
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 private val dayHeader = DateTimeFormatter.ofPattern("EEEE d", Locale("es"))
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier, chatBusy: Boolean = false) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.refresh() }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val refreshing by vm.refreshing.collectAsState()
+    PullToRefreshBox(refreshing, onRefresh = vm::refresh, modifier = modifier) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (val s = state) {
             TomorrowUiState.Loading -> Text("Cargando…")
             is TomorrowUiState.Error -> {
@@ -59,6 +64,7 @@ fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit, modifier: 
             }
             is TomorrowUiState.Ready -> DayContent(s, context, chatBusy)
         }
+    }
     }
 }
 

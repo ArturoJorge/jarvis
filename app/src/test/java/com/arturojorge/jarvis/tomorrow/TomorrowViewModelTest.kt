@@ -103,4 +103,24 @@ class TomorrowViewModelTest {
         val s = vm(afternoon) { listOf(tomorrowAllDay, todayAllDay) }.state.value as TomorrowUiState.Ready
         assertEquals(listOf("hoy"), s.events.map { it.id })
     }
+
+    @Test fun refresh_keeps_content_while_loading() {
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val v = TomorrowViewModel(
+            object : CalendarRepository {
+                override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime): List<CalendarEvent> {
+                    gate?.await()
+                    return emptyList()
+                }
+                override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
+            },
+            store,
+        ) { now }
+        gate = kotlinx.coroutines.CompletableDeferred()
+        v.refresh()
+        assertTrue(v.state.value is TomorrowUiState.Ready)
+        assertEquals(true, v.refreshing.value)
+        gate!!.complete(Unit)
+        assertEquals(false, v.refreshing.value)
+    }
 }

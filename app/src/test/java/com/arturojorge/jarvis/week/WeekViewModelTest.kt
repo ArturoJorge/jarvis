@@ -176,4 +176,25 @@ class WeekViewModelTest {
         ) { thursday }
         assertEquals(8, (v.state.value as WeekUiState.Ready).limit)
     }
+
+    // Deslizar hacia abajo: mientras recarga se sigue viendo la semana (con el indicador), no "Cargando…".
+    @Test fun refresh_keeps_content_while_loading() {
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val v = WeekViewModel(
+            object : CalendarRepository {
+                override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime): List<CalendarEvent> {
+                    gate?.await()
+                    return emptyList()
+                }
+                override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
+            },
+            FakeTasks(),
+        ) { thursday }
+        gate = kotlinx.coroutines.CompletableDeferred()
+        v.refresh()
+        assertTrue(v.state.value is WeekUiState.Ready)
+        assertEquals(true, v.refreshing.value)
+        gate!!.complete(Unit)
+        assertEquals(false, v.refreshing.value)
+    }
 }

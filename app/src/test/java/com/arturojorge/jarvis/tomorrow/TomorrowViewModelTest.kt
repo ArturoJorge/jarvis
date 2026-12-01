@@ -90,6 +90,9 @@ class TomorrowViewModelTest {
         assertEquals(null, s.suggestion)
         assertEquals(listOf("luego"), s.events.map { it.id })
         assertEquals(LocalDate.of(2026, 12, 1), s.window.day)
+        // La línea muestra el día completo, también lo que ya pasó.
+        assertEquals(dayProfile(listOf(done, later), LocalDate.of(2026, 12, 1), zone), s.profile)
+        assertEquals("Hoy: 2 eventos, de 9:30 a 17:30", s.lineDescription)
     }
 
     // Google devuelve todo lo que toca la ventana (de dayStart a dayStart): el día completo de mañana no es de hoy.

@@ -1,5 +1,11 @@
 package com.arturojorge.jarvis.ui
 
+import java.time.ZonedDateTime
+import com.arturojorge.jarvis.tomorrow.nowFraction
+import com.arturojorge.jarvis.tomorrow.TomorrowUiState
+import com.arturojorge.jarvis.tomorrow.HomeMode
+import com.arturojorge.jarvis.tomorrow.DayLine
+import androidx.compose.foundation.layout.height
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -39,6 +45,7 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     // La conversación vive en memoria: si Android cerró el proceso, no se abre un chat vacío.
     val expanded = expandedPref && items.isNotEmpty()
     val dayState by day.state.collectAsState()
+    val busy by chat.busy.collectAsState()
     BackHandler(enabled = expanded) { expandedPref = false }
     // Acá y no en TomorrowScreen: esa vista sale de la composición al expandir el chat, y cada "Cerrar"
     // volvería a cargar el calendario y a pedir el permiso de notificaciones.
@@ -47,13 +54,20 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     Column(Modifier.fillMaxSize()) {
         if (expanded) {
+            // En el chat la línea queda chica arriba y hace de visualizador mientras Claude responde.
+            (dayState as? TomorrowUiState.Ready)?.let { r ->
+                DayLine(
+                    r.profile, if (r.mode == HomeMode.TODAY) nowFraction(ZonedDateTime.now()) else null, busy, r.lineDescription,
+                    Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), labels = false,
+                )
+            }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(dayState.summaryLine().orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { expandedPref = false }) { Text("Cerrar") }
             }
             ChatConversation(chat, Modifier.weight(1f).fillMaxWidth())
         } else {
-            TomorrowScreen(day, onOpenSettings, Modifier.weight(1f).fillMaxWidth())
+            TomorrowScreen(day, onOpenSettings, Modifier.weight(1f).fillMaxWidth(), chatBusy = busy)
             if (items.isNotEmpty()) {
                 TextButton(onClick = { expandedPref = true }, Modifier.padding(horizontal = 8.dp)) { Text("Seguir la conversación") }
             }

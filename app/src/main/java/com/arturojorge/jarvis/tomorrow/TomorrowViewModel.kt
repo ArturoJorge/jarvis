@@ -28,6 +28,9 @@ sealed interface TomorrowUiState {
         val suggestion: AlarmSuggestion?,
         val events: List<CalendarEvent>,
         val busyHours: Double,
+        /** Forma del día completo para la línea (también lo que ya pasó) y su descripción para TalkBack. */
+        val profile: List<Float> = emptyList(),
+        val lineDescription: String = "",
     ) : TomorrowUiState
     data class NeedsGoogle(val consent: PendingIntent?) : TomorrowUiState
     data class Error(val message: String) : TomorrowUiState
@@ -60,10 +63,13 @@ class TomorrowViewModel(
                 // Google devuelve lo que toca la ventana (de dayStart a dayStart): un día completo de otra fecha no es de este día.
                 val events = calendar.listEvents(w.from, w.to).filter { !it.allDay || it.date == w.day }
                 val busy = hoursPerDay(events, w.day, now.zone).getValue(w.day)
+                val profile = dayProfile(events, w.day, now.zone)
+                val description = lineDescription(if (mode == HomeMode.TODAY) "Hoy" else "Mañana", events)
                 when (mode) {
-                    HomeMode.TODAY -> TomorrowUiState.Ready(mode, w, null, remainingToday(events, now), busy)
-                    HomeMode.TOMORROW ->
-                        TomorrowUiState.Ready(mode, w, suggestAlarm(events, w, Duration.ofMinutes(s.prepMinutes.toLong())), events, busy)
+                    HomeMode.TODAY -> TomorrowUiState.Ready(mode, w, null, remainingToday(events, now), busy, profile, description)
+                    HomeMode.TOMORROW -> TomorrowUiState.Ready(
+                        mode, w, suggestAlarm(events, w, Duration.ofMinutes(s.prepMinutes.toLong())), events, busy, profile, description,
+                    )
                 }
             } catch (e: AuthRequiredException) {
                 TomorrowUiState.NeedsGoogle(e.consent)

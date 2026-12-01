@@ -1,5 +1,7 @@
 package com.arturojorge.jarvis.tomorrow
 
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import java.time.ZonedDateTime
@@ -33,7 +35,7 @@ private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 private val dayHeader = DateTimeFormatter.ofPattern("EEEE d", Locale("es"))
 
 @Composable
-fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier, chatBusy: Boolean = false) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.refresh() }
@@ -55,7 +57,7 @@ fun TomorrowScreen(vm: TomorrowViewModel, onOpenSettings: () -> Unit, modifier: 
                     Button(onClick = onOpenSettings) { Text("Ir a Ajustes") }
                 }
             }
-            is TomorrowUiState.Ready -> DayContent(s, context)
+            is TomorrowUiState.Ready -> DayContent(s, context, chatBusy)
         }
     }
 }
@@ -69,7 +71,7 @@ fun TomorrowUiState.summaryLine(): String? = (this as? TomorrowUiState.Ready)?.l
 private fun hours(h: Double) = if (h % 1.0 == 0.0) "${h.toInt()} h" else String.format(Locale("es"), "%.1f h", h)
 
 @Composable
-private fun DayContent(s: TomorrowUiState.Ready, context: android.content.Context) {
+private fun DayContent(s: TomorrowUiState.Ready, context: android.content.Context, chatBusy: Boolean) {
     val today = s.mode == HomeMode.TODAY
     Text(
         "${if (today) "Hoy" else "Mañana"} · ${s.window.day.format(dayHeader)}",
@@ -115,5 +117,12 @@ private fun DayContent(s: TomorrowUiState.Ready, context: android.content.Contex
             )
             Text(e.title, Modifier.weight(1f), fontWeight = if (current) FontWeight.SemiBold else null)
         }
+    }
+    // La línea va en su propia tarjeta, debajo de la agenda.
+    Card(Modifier.fillMaxWidth()) {
+        DayLine(
+            s.profile, if (today) nowFraction(ZonedDateTime.now()) else null, chatBusy, s.lineDescription,
+            Modifier.fillMaxWidth().height(112.dp).padding(16.dp),
+        )
     }
 }

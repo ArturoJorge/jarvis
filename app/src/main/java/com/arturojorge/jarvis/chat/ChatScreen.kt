@@ -57,7 +57,8 @@ fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
     val live by vm.live.collectAsState()
     val list = rememberLazyListState()
     val count = items.size + if (live != null) 1 else 0
-    LaunchedEffect(count, live) { if (count > 0) list.scrollToItem(count - 1) }
+    // Offset enorme: LazyList lo recorta y deja el final del último ítem visible; no pelea con el dedo del usuario.
+    LaunchedEffect(count, live) { if (count > 0 && !list.isScrollInProgress) list.scrollToItem(count - 1, Int.MAX_VALUE) }
     Column(modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->

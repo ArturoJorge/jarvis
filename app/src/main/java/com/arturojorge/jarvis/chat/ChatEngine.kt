@@ -99,6 +99,7 @@ open class ChatEngine(
         val client = withContext(Dispatchers.IO) { clientFactory() } ?: throw MissingApiKeyException()
         val items = mutableListOf<ChatItem>()
         var partial = StringBuilder() // texto de la vuelta en curso
+        var emitted = false // ya se envió texto en este turno
         try {
             val now = clock()
             val model = settings.settings.first().model
@@ -108,7 +109,13 @@ open class ChatEngine(
                 partial = StringBuilder()
                 val response = withContext(Dispatchers.IO) {
                     client.messages().createStreaming(params).use { stream ->
-                        collectRound(Iterable { stream.stream().iterator() }) { partial.append(it); onText(it) }
+                        var firstDelta = true
+                        collectRound(Iterable { stream.stream().iterator() }) {
+                            if (firstDelta && emitted) onText("\n\n") // separa el texto de vueltas distintas
+                            firstDelta = false
+                            emitted = true
+                            partial.append(it); onText(it)
+                        }
                     }
                 }
                 try { recorder.record(UsageKind.CHAT, model, tokensOf(response.usage())) } catch (e: Throwable) { e.rethrowFatal() }

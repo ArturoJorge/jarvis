@@ -1,5 +1,7 @@
 package com.arturojorge.jarvis.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -73,7 +75,8 @@ fun JarvisNav() {
             }
         },
     ) { pad ->
-        NavHost(nav, "tabs", Modifier.padding(pad)) {
+        // Con el teclado abierto el contenido se achica en vez de que Android suba toda la pantalla.
+        NavHost(nav, "tabs", Modifier.padding(pad).consumeWindowInsets(pad).imePadding()) {
             composable("tabs") {
                 // Los ViewModels quedan en el destino "tabs": la conversación y lo cargado sobreviven al cambiar de pestaña o ir a Ajustes.
                 val home: TomorrowViewModel = viewModel(factory = viewModelFactory {

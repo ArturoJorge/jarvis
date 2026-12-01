@@ -31,6 +31,8 @@ class ChatViewModelTest {
     private val gate = CompletableDeferred<Unit>()
     private var creates = 0
     private val calendar = object : CalendarRepository {
+        override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+        override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
         override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = emptyList<com.arturojorge.jarvis.calendar.CalendarEvent>()
         override suspend fun createEvent(p: EventProposal) {
             creates++

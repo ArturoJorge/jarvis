@@ -68,6 +68,7 @@ class ChatViewModel(
                 when (val p = card.proposal) {
                     is EventProposal -> calendar.createEvent(p)
                     is TaskProposal -> tasks.create(p.title, p.due, p.notes)
+                    is EventChangeProposal, is EventDeleteProposal -> error("Confirmar cambios llega en una tarea posterior")
                 }
                 replace(saving, saving.copy(status = CardStatus.CONFIRMED))
                 return@launch

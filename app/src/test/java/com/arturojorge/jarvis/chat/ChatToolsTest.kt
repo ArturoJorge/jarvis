@@ -4,7 +4,10 @@ import com.arturojorge.jarvis.calendar.CalendarEvent
 import com.arturojorge.jarvis.calendar.CalendarRepository
 import com.arturojorge.jarvis.settings.UrgencyRulesStore
 import com.arturojorge.jarvis.settings.inMemoryDataStore
+import com.arturojorge.jarvis.calendar.SeriesInfo
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.first
@@ -28,8 +31,20 @@ class ChatToolsTest {
     private val calendar = object : CalendarRepository {
         override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = events
         override suspend fun createEvent(p: EventProposal) = error("no se usa")
+        override suspend fun getEvent(id: String) = byId[id]
+        override suspend fun getSeries(id: String) = seriesById[id]
     }
-    private val tools = ChatTools(calendar, rules, zone)
+    private val today = LocalDate.of(2026, 12, 1)
+    private val tools = ChatTools(calendar, rules, zone, { today })
+    private val e1 = CalendarEvent("e1", "Dentista", false, day, day.atTime(15, 0).atZone(zone), day.atTime(16, 30).atZone(zone))
+    private val inst = CalendarEvent("e2_20261203", "Clase", false, day, day.atTime(9, 0).atZone(zone), day.atTime(10, 0).atZone(zone), "e2")
+    private val instEnded = inst.copy(id = "e3_20261203", seriesId = "e3")
+    private val byId = mapOf("e1" to e1, inst.id to inst, instEnded.id to instEnded)
+    private val weekly = "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270630T000000Z"
+    private val seriesById = mapOf(
+        "e2" to SeriesInfo(weekly, LocalDate.of(2026, 9, 2), false, LocalTime.of(9, 0), LocalTime.of(10, 0), "Clase"),
+        "e3" to SeriesInfo("RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261101T000000Z", LocalDate.of(2026, 9, 2), false, LocalTime.of(9, 0), LocalTime.of(10, 0), "Clase"),
+    )
 
     private fun obj(vararg pairs: Pair<String, Any>) = JsonObject(
         pairs.associate { (k, v) -> k to if (v is Boolean) JsonPrimitive(v) else JsonPrimitive(v.toString()) },
@@ -91,6 +106,61 @@ class ChatToolsTest {
 
     @Test fun unknown_tool_is_error() = runTest {
         assertTrue(tools.dispatch("borrar_todo", obj()).isError)
+    }
+
+    @Test fun list_events_shows_ids() = runTest {
+        val o = tools.dispatch("list_events", obj("desde" to "2026-12-03", "hasta" to "2026-12-03"))
+        assertTrue(o.resultText.contains("Clase [id: 1]"))
+    }
+
+    @Test fun change_single_keeps_duration() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "e1", "inicio" to "16:00"))
+        assertFalse(o.resultText, o.isError)
+        val p = (o.item as ChatItem.ProposalCard).proposal as EventChangeProposal
+        assertFalse(p.fromToday)
+        assertEquals(LocalTime.of(16, 0), p.updated.start)
+        assertEquals(LocalTime.of(17, 30), p.updated.end)
+        assertEquals("Dentista", p.updated.title)
+        assertEquals(null, p.updated.repeat)
+    }
+
+    @Test fun change_series_instance_carries_repeat() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "e2_20261203", "inicio" to "19:00"))
+        assertFalse(o.resultText, o.isError)
+        val p = (o.item as ChatItem.ProposalCard).proposal as EventChangeProposal
+        assertTrue(p.fromToday)
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), p.updated.repeat?.days)
+        assertEquals(LocalDate.of(2027, 6, 30), p.updated.repeat?.until)
+        assertEquals(LocalTime.of(20, 0), p.updated.end)
+    }
+
+    @Test fun change_series_date_is_rejected() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "e2_20261203", "fecha" to "2026-12-04"))
+        assertTrue(o.isError)
+        assertEquals("En una serie solo puedo cambiar el título, la hora y la duración.", o.resultText)
+    }
+
+    @Test fun change_unknown_id() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "nope"))
+        assertEquals("No encontré ese evento.", o.resultText)
+        assertTrue(o.isError)
+    }
+
+    @Test fun ended_series_is_rejected() = runTest {
+        val o = tools.dispatch("propose_event_change", obj("id" to "e3_20261203", "inicio" to "10:00"))
+        assertEquals("Esa serie ya terminó.", o.resultText)
+        assertTrue(tools.dispatch("propose_event_delete", obj("id" to "e3_20261203")).isError)
+    }
+
+    @Test fun change_end_before_start_is_error() = runTest {
+        assertTrue(tools.dispatch("propose_event_change", obj("id" to "e1", "fin" to "14:00")).isError)
+    }
+
+    @Test fun delete_series_instance() = runTest {
+        val o = tools.dispatch("propose_event_delete", obj("id" to "e2_20261203"))
+        val p = (o.item as ChatItem.ProposalCard).proposal as EventDeleteProposal
+        assertTrue(p.fromToday)
+        assertEquals("e2", p.target.seriesId)
     }
 }
 

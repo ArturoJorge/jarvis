@@ -14,6 +14,8 @@ import org.junit.Test
 class ChatCacheTest {
     private val zone = ZoneId.of("UTC")
     private val calendar = object : CalendarRepository {
+        override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+        override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
         override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = emptyList<CalendarEvent>()
         override suspend fun createEvent(p: EventProposal) = error("no se usa")
     }

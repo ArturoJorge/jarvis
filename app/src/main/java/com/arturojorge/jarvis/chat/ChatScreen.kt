@@ -123,6 +123,7 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                 when (p) {
                     is EventProposal -> EditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
                     is TaskProposal -> TaskEditForm(p, onCancel = { editing = false }) { vm.edit(card, it) }
+                    is EventChangeProposal, is EventDeleteProposal -> Unit // placeholder: la tarjeta llega en una tarea posterior
                 }
                 return@Column
             }
@@ -134,6 +135,7 @@ private fun ProposalCardView(card: ChatItem.ProposalCard, vm: ChatViewModel) {
                     p.notes?.let { Text(it) }
                 }
                 is EventProposal -> EventSummary(p)
+                is EventChangeProposal, is EventDeleteProposal -> Text("Cambio pendiente") // placeholder
             }
             when (card.status) {
                 CardStatus.CONFIRMED -> Text(if (p is TaskProposal) "Agregada a tus tareas ✓" else "Agregado a tu calendario ✓")

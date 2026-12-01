@@ -34,7 +34,9 @@ fun ruleUntil(rule: String, zone: ZoneId): LocalDate? {
 /** Días de `BYDAY` si la regla es semanal; si no, `null`. */
 fun ruleWeekdays(rule: String): Set<DayOfWeek>? {
     if (part(rule, "FREQ") != "WEEKLY") return null
-    return part(rule, "BYDAY")?.split(",")?.mapNotNull { d -> ICAL_DAYS.indexOf(d).takeIf { it >= 0 }?.let { DayOfWeek.of(it + 1) } }?.toSet()
+    val days = part(rule, "BYDAY")?.split(",")?.map { d -> ICAL_DAYS.indexOf(d).takeIf { it >= 0 }?.let { DayOfWeek.of(it + 1) } } ?: return null
+    // Un token no mapeable (ordinal como "1MO") hace la regla no semanal simple.
+    return if (days.isEmpty() || days.any { it == null }) null else days.filterNotNull().toSet()
 }
 
 /** La regla cortada para que su última repetición sea [lastDay]: reemplaza o agrega `UNTIL` y quita `COUNT`. */

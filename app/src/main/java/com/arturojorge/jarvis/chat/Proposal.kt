@@ -25,6 +25,22 @@ data class EventProposal(
     val repeat: Repeat? = null,
 ) : Proposal
 
+/** Lo que el usuario ve hoy de un evento, para el texto de la tarjeta de cambio o borrado. */
+data class EventRef(
+    val eventId: String,
+    val seriesId: String?,
+    val title: String,
+    val allDay: Boolean,
+    val date: LocalDate,
+    val start: LocalTime?,
+    val end: LocalTime?,
+)
+
+/** [fromToday]: el evento es parte de una serie y el cambio vale desde hoy. */
+data class EventChangeProposal(val target: EventRef, val updated: EventProposal, val fromToday: Boolean) : Proposal
+
+data class EventDeleteProposal(val target: EventRef, val fromToday: Boolean) : Proposal
+
 /** Tarea (entrega) de Google Tasks; Tasks solo guarda la fecha. */
 data class TaskProposal(val title: String, val due: LocalDate, val notes: String?) : Proposal
 

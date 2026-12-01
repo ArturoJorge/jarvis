@@ -33,6 +33,8 @@ class TomorrowViewModelTest {
 
     private fun vm(clock: ZonedDateTime = now, repo: () -> List<CalendarEvent>) = TomorrowViewModel(
         object : CalendarRepository {
+            override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+            override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
             override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = repo()
             override suspend fun createEvent(p: com.arturojorge.jarvis.chat.EventProposal) = error("no se usa")
         },
@@ -108,6 +110,8 @@ class TomorrowViewModelTest {
         var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         val v = TomorrowViewModel(
             object : CalendarRepository {
+                override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
+                override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
                 override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime): List<CalendarEvent> {
                     gate?.await()
                     return emptyList()

@@ -15,6 +15,8 @@ data class SeriesInfo(
     val start: LocalTime?,
     val end: LocalTime?,
     val title: String,
+    /** Todas las líneas de `recurrence` (EXDATE, RDATE…); al reescribirla se conservan. */
+    val recurrence: List<String> = listOf(rule),
 )
 
 private val ICAL_DAYS = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
@@ -34,6 +36,7 @@ fun ruleUntil(rule: String, zone: ZoneId): LocalDate? {
 /** Días de `BYDAY` si la regla es semanal; si no, `null`. */
 fun ruleWeekdays(rule: String): Set<DayOfWeek>? {
     if (part(rule, "FREQ") != "WEEKLY") return null
+    if ((part(rule, "INTERVAL") ?: "1") != "1") return null // cada 2+ semanas no se puede rearmar como semanal
     val days = part(rule, "BYDAY")?.split(",")?.map { d -> ICAL_DAYS.indexOf(d).takeIf { it >= 0 }?.let { DayOfWeek.of(it + 1) } } ?: return null
     // Un token no mapeable (ordinal como "1MO") hace la regla no semanal simple.
     return if (days.isEmpty() || days.any { it == null }) null else days.filterNotNull().toSet()

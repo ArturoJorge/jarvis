@@ -16,6 +16,8 @@ class ChatCacheTest {
     private val calendar = object : CalendarRepository {
         override suspend fun getEvent(id: String): com.arturojorge.jarvis.calendar.CalendarEvent? = null
         override suspend fun getSeries(id: String): com.arturojorge.jarvis.calendar.SeriesInfo? = null
+        override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
+        override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
         override suspend fun listEvents(from: ZonedDateTime, to: ZonedDateTime) = emptyList<CalendarEvent>()
         override suspend fun createEvent(p: EventProposal) = error("no se usa")
     }

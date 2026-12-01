@@ -1,9 +1,12 @@
 package com.arturojorge.jarvis.calendar
 
+import com.arturojorge.jarvis.chat.EventChangeProposal
+import com.arturojorge.jarvis.chat.EventDeleteProposal
 import com.arturojorge.jarvis.chat.EventProposal
 import com.arturojorge.jarvis.google.GoogleAuth
 import com.arturojorge.jarvis.google.GoogleHttpException
 import com.arturojorge.jarvis.google.call
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -19,9 +22,12 @@ interface CalendarRepository {
     /** `null` si el evento no existe (404/410). */
     suspend fun getEvent(id: String): CalendarEvent?
     suspend fun getSeries(id: String): SeriesInfo?
+    suspend fun changeEvent(p: EventChangeProposal)
+    suspend fun deleteEvent(p: EventDeleteProposal)
 }
 
 private const val EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+private val JSON = "application/json".toMediaType()
 
 class GoogleCalendarRepository(
     private val auth: GoogleAuth,
@@ -40,7 +46,7 @@ class GoogleCalendarRepository(
 
     override suspend fun createEvent(p: EventProposal) {
         val body = eventRequestBody(p, ZoneId.systemDefault())
-        val req = Request.Builder().url(EVENTS_URL).post(body.toRequestBody("application/json".toMediaType()))
+        val req = Request.Builder().url(EVENTS_URL).post(body.toRequestBody(JSON))
         // No se lee el cuerpo: tras un 2xx el evento existe y nada debe fallar (evita duplicados al reintentar).
         auth.call(http, req, readBody = false)
     }
@@ -49,10 +55,28 @@ class GoogleCalendarRepository(
 
     override suspend fun getSeries(id: String): SeriesInfo? = fetch(id)?.let { parseSeries(it, ZoneId.systemDefault()) }
 
+    override suspend fun changeEvent(p: EventChangeProposal) = ZoneId.systemDefault().let { applyChange(api, p, LocalDate.now(it), it) }
+
+    override suspend fun deleteEvent(p: EventDeleteProposal) = ZoneId.systemDefault().let { applyDelete(api, p, LocalDate.now(it), it) }
+
+    private val api = object : EventsApi {
+        override suspend fun series(id: String) = getSeries(id)
+        override suspend fun patch(id: String, body: String) {
+            auth.call(http, Request.Builder().url(eventUrl(id)).patch(body.toRequestBody(JSON)), readBody = false)
+        }
+        override suspend fun delete(id: String) {
+            auth.call(http, Request.Builder().url(eventUrl(id)).delete(), readBody = false)
+        }
+        override suspend fun create(body: String) {
+            auth.call(http, Request.Builder().url(EVENTS_URL).post(body.toRequestBody(JSON)), readBody = false)
+        }
+    }
+
+    private fun eventUrl(id: String) = EVENTS_URL.toHttpUrl().newBuilder().addPathSegment(id).build()
+
     private suspend fun fetch(id: String): String? {
-        val url = EVENTS_URL.toHttpUrl().newBuilder().addPathSegment(id).build()
         return try {
-            auth.call(http, Request.Builder().url(url))
+            auth.call(http, Request.Builder().url(eventUrl(id)))
         } catch (e: GoogleHttpException) {
             if (e.code == 404 || e.code == 410) null else throw e
         }

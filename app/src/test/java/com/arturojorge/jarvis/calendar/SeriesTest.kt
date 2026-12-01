@@ -15,6 +15,8 @@ class SeriesTest {
     @Test fun until_missing() = assertNull(ruleUntil("RRULE:FREQ=DAILY;COUNT=5", zone))
     @Test fun weekdays() = assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), ruleWeekdays("RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20260630T025959Z"))
     @Test fun ordinal_byday_is_null() = assertNull(ruleWeekdays("RRULE:FREQ=WEEKLY;BYDAY=1MO"))
+    @Test fun biweekly_is_null() = assertNull(ruleWeekdays("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"))
+    @Test fun interval_one_is_weekly() = assertEquals(setOf(DayOfWeek.MONDAY), ruleWeekdays("RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO"))
     @Test fun not_weekly() = assertNull(ruleWeekdays("RRULE:FREQ=DAILY;COUNT=5"))
     @Test fun truncate_timed() = assertEquals("RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261201T025959Z", truncatedRule("RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20260630T025959Z", LocalDate.of(2026, 11, 30), false, zone))
     @Test fun truncate_drops_count_and_adds_until() = assertEquals("RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20261130", truncatedRule("RRULE:FREQ=WEEKLY;COUNT=10;BYDAY=TU", LocalDate.of(2026, 11, 30), true, zone))

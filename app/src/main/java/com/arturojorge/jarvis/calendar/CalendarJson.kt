@@ -46,9 +46,10 @@ private fun eventFrom(o: JsonObject, zone: ZoneId): CalendarEvent? {
 /** La serie maestra: su regla `RRULE:`, primer día y horario. `null` si no es recurrente. */
 fun parseSeries(json: String, zone: ZoneId): SeriesInfo? {
     val o = Json.parseToJsonElement(json) as? JsonObject ?: return null
-    val rule = o["recurrence"]?.jsonArray?.map { it.jsonPrimitive.content }?.firstOrNull { it.startsWith("RRULE:") } ?: return null
+    val recurrence = o["recurrence"]?.jsonArray?.map { it.jsonPrimitive.content } ?: return null
+    val rule = recurrence.firstOrNull { it.startsWith("RRULE:") } ?: return null
     val e = eventFrom(o, zone) ?: return null
-    return SeriesInfo(rule, e.date, e.allDay, e.start?.toLocalTime(), e.end?.toLocalTime(), e.title)
+    return SeriesInfo(rule, e.date, e.allDay, e.start?.toLocalTime(), e.end?.toLocalTime(), e.title, recurrence)
 }
 
 private fun zoned(o: JsonObject, zone: ZoneId): ZonedDateTime? =

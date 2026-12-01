@@ -107,6 +107,7 @@ class CalendarJsonTest {
         assertEquals(LocalTime.of(9, 0), s.start)
         assertEquals(LocalTime.of(10, 30), s.end)
         assertEquals("Gym", s.title)
+        assertEquals(listOf("EXDATE:20261201", "RRULE:FREQ=WEEKLY;BYDAY=MO"), s.recurrence)
         assertNull(parseSeries("""{"id":"x","summary":"Y","start":{"date":"2026-12-04"}}""", zone))
     }
 }

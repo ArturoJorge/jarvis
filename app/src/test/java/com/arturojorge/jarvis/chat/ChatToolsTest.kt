@@ -33,6 +33,8 @@ class ChatToolsTest {
         override suspend fun createEvent(p: EventProposal) = error("no se usa")
         override suspend fun getEvent(id: String) = byId[id]
         override suspend fun getSeries(id: String) = seriesById[id]
+        override suspend fun changeEvent(p: com.arturojorge.jarvis.chat.EventChangeProposal) = error("no se usa")
+        override suspend fun deleteEvent(p: com.arturojorge.jarvis.chat.EventDeleteProposal) = error("no se usa")
     }
     private val today = LocalDate.of(2026, 12, 1)
     private val tools = ChatTools(calendar, rules, zone, { today })

@@ -3,12 +3,14 @@ package com.arturojorge.jarvis.chat
 import com.anthropic.client.AnthropicClient
 import com.anthropic.core.JsonValue
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.anthropic.models.messages.CacheControlEphemeral
 import com.anthropic.models.messages.ContentBlockParam
 import com.anthropic.models.messages.Message
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
+import com.anthropic.models.messages.Tool
 import com.anthropic.models.messages.ToolResultBlockParam
 import com.arturojorge.jarvis.claude.MissingApiKeyException
 import com.arturojorge.jarvis.claude.UsageKind
@@ -40,6 +42,34 @@ internal fun toJsonObject(v: JsonValue): JsonObject = Json.parseToJsonElement(ja
 internal fun withAssistant(messages: List<MessageParam>, response: Message): List<MessageParam> =
     if (response.content().isEmpty()) messages else messages + response.toParam()
 
+private val HUMAN_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", Locale("es"))
+
+// Sin reloj: cualquier cambio en el system invalidaría el caché de todo lo que sigue (la hora va en cada mensaje del usuario).
+internal const val SYSTEM_PROMPT =
+    "Eres Jarvis, asistente de agenda de un solo usuario. Cada mensaje del usuario empieza con la fecha y hora actuales entre corchetes. " +
+        "Para crear eventos usa siempre propose_event; nunca digas que un evento quedó creado: el usuario lo confirma en la tarjeta. " +
+        "Puedes crear eventos sueltos o series semanales (uno o varios días por semana, con fecha de fin, usando dias y hasta en propose_event). " +
+        "Si piden una serie y no dicen hasta cuándo, pregunta antes de proponerla. Repeticiones diarias, mensuales, cada dos semanas o con excepciones no están soportadas: explícalo. " +
+        "Para entregas o tareas con fecha usa propose_task; el usuario las ve y completa en la pestaña Semana. " +
+        "Si el usuario te pide que ciertos mails se consideren (o no) urgentes, usa save_mail_preference. Responde en español, breve."
+
+internal fun userTurnText(now: ZonedDateTime, text: String): String =
+    "[Ahora: ${now.format(HUMAN_DATE)} · ${now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)} (${now.zone})]\n$text"
+
+/** Caché: marca en la última herramienta (prefijo tools) y caché automática del pedido (crece con cada vuelta). */
+internal fun buildChatParams(model: String, messages: List<MessageParam>, tools: List<Tool>): MessageCreateParams {
+    val cache = CacheControlEphemeral.builder().build()
+    return MessageCreateParams.builder()
+        .model(model)
+        .maxTokens(16000L)
+        .system(SYSTEM_PROMPT)
+        .messages(messages)
+        .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM).build())
+        .cacheControl(cache)
+        .apply { tools.forEachIndexed { i, t -> addTool(if (i == tools.lastIndex) t.toBuilder().cacheControl(cache).build() else t) } }
+        .build()
+}
+
 data class ChatTurn(val history: List<MessageParam>, val items: List<ChatItem>)
 
 open class ChatEngine(
@@ -55,16 +85,9 @@ open class ChatEngine(
         try {
             val now = clock()
             val model = settings.settings.first().model
-            val messages = (history + MessageParam.ofUser(userText)).toMutableList()
+            val messages = (history + MessageParam.ofUser(userTurnText(now, userText))).toMutableList()
             repeat(MAX_ROUNDS) {
-                val params = MessageCreateParams.builder()
-                    .model(model)
-                    .maxTokens(16000L)
-                    .system(systemPrompt(now))
-                    .messages(messages)
-                    .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM).build())
-                    .apply { tools.definitions.forEach { addTool(it) } }
-                    .build()
+                val params = buildChatParams(model, messages, tools.definitions)
                 val response = withContext(Dispatchers.IO) { client.messages().create(params) }
                 try { recorder.record(UsageKind.CHAT, model, tokensOf(response.usage())) } catch (e: Throwable) { e.rethrowFatal() }
                 val stop = response.stopReason().orElse(null)
@@ -110,17 +133,8 @@ open class ChatEngine(
         }
     }
 
-    private fun systemPrompt(now: ZonedDateTime) =
-        "Eres Jarvis, asistente de agenda de un solo usuario. Hoy es ${now.format(HUMAN_DATE)}; ahora es ${now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)} (${now.zone}). " +
-            "Para crear eventos usa siempre propose_event; nunca digas que un evento quedó creado: el usuario lo confirma en la tarjeta. " +
-            "Puedes crear eventos sueltos o series semanales (uno o varios días por semana, con fecha de fin, usando dias y hasta en propose_event). " +
-            "Si piden una serie y no dicen hasta cuándo, pregunta antes de proponerla. Repeticiones diarias, mensuales, cada dos semanas o con excepciones no están soportadas: explícalo. " +
-            "Para entregas o tareas con fecha usa propose_task; el usuario las ve y completa en la pestaña Semana. " +
-            "Si el usuario te pide que ciertos mails se consideren (o no) urgentes, usa save_mail_preference. Responde en español, breve."
-
     private companion object {
         const val MAX_ROUNDS = 6
-        val HUMAN_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", Locale("es"))
         const val GENERIC_ERROR = "Algo salió mal hablando con Claude."
     }
 }

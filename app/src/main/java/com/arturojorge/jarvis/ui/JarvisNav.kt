@@ -19,6 +19,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +45,7 @@ import com.arturojorge.jarvis.tomorrow.TomorrowViewModel
 import com.arturojorge.jarvis.week.WeekScreen
 import com.arturojorge.jarvis.week.WeekViewModel
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -46,13 +53,23 @@ private val tabs = listOf("Inicio" to Icons.Default.Home, "Mails" to Icons.Defau
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JarvisNav() {
+fun JarvisNav(talkRequests: StateFlow<Int>) {
     val c = (LocalContext.current.applicationContext as JarvisApp).container
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     // Las pestañas viven en un pager: se cambian tocando la barra o deslizando a los lados.
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
+    val talk by talkRequests.collectAsState()
+    // El atajo "Hablar": desde Ajustes o desde otra pestaña, vuelve a Inicio.
+    var handledTalk by rememberSaveable { mutableIntStateOf(talk) }
+    LaunchedEffect(talk) {
+        if (talk > handledTalk) {
+            handledTalk = talk
+            nav.popBackStack("tabs", inclusive = false)
+            pager.scrollToPage(0)
+        }
+    }
     val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
     Scaffold(
         topBar = {
@@ -97,7 +114,7 @@ fun JarvisNav() {
                 })
                 HorizontalPager(pager) { page ->
                     when (page) {
-                        0 -> HomeScreen(home, chat, openSettings)
+                        0 -> HomeScreen(home, chat, openSettings, talk)
                         1 -> MailsScreen(mails, openSettings)
                         else -> WeekScreen(week, openSettings)
                     }

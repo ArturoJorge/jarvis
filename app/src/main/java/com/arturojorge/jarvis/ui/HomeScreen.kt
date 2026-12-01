@@ -39,7 +39,7 @@ import com.arturojorge.jarvis.tomorrow.summaryLine
 
 /** Inicio: el día (Hoy o Mañana) y la caja para hablar con Jarvis; al enviar, la conversación se expande en la misma pantalla. */
 @Composable
-fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -> Unit) {
+fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -> Unit, talkRequests: Int = 0) {
     var expandedPref by rememberSaveable { mutableStateOf(false) }
     val items by chat.items.collectAsState()
     // La conversación vive en memoria: si Android cerró el proceso, no se abre un chat vacío.
@@ -48,7 +48,7 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     val expanded = expandedPref && (items.isNotEmpty() || voice.listening)
     val context = LocalContext.current
     val micLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        if (granted) voice.start()
+        if (granted) { voice.start(); expandedPref = true }
         else Toast.makeText(context, "Jarvis necesita el micrófono para escucharte.", Toast.LENGTH_SHORT).show()
     }
     // Rutina compartida del micrófono (el atajo de la app la reutiliza).
@@ -59,6 +59,14 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
                 voice.start(); expandedPref = true
             }
             else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // Atajo "Hablar": solo empieza a escuchar, nunca corta; un pedido ya atendido no se repite.
+    var handledTalk by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(talkRequests) {
+        if (talkRequests > handledTalk) {
+            handledTalk = talkRequests
+            if (!voice.listening) onMic()
         }
     }
     voice.error?.let { msg ->

@@ -19,6 +19,10 @@ class OrbTest {
         assertEquals(OrbState.ANSWERING, orbState(true, "x"))
         assertEquals(OrbState.IDLE, orbState(false, "x"))
     }
+    @Test fun listening_wins() {
+        assertEquals(OrbState.LISTENING, orbState(busy = true, live = "x", listening = true))
+        assertEquals(OrbState.LISTENING, orbState(false, null, true))
+    }
     @Test fun path_data_shape() {
         val d = orbPathData(54f, 54f, 24f, 0f, points = 4)
         assertEquals("M78.00,54.00 L54.00,78.00 L30.00,54.00 L54.00,30.00 Z", d)

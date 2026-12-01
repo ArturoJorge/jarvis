@@ -40,8 +40,9 @@ fun orbPathData(cx: Float, cy: Float, r: Float, energy: Float, points: Int = 48)
 
 private fun fmt(v: Float): String = String.format(Locale.US, "%.2f", v).let { if (it == "-0.00") "0.00" else it }
 
-/** Estado del círculo según el chat; LISTENING lo fija la etapa 3. */
-fun orbState(busy: Boolean, live: String?): OrbState = when {
+/** Estado del círculo: escuchando manda; si no, según el chat. */
+fun orbState(busy: Boolean, live: String?, listening: Boolean = false): OrbState = when {
+    listening -> OrbState.LISTENING
     !busy -> OrbState.IDLE
     live == null -> OrbState.THINKING
     else -> OrbState.ANSWERING

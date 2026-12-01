@@ -42,7 +42,7 @@ class MailsViewModel(
     fun onOpen() {
         if (job?.isActive == true) return
         job = viewModelScope.launch {
-            if (!useClaude()) {
+            if (!claudeOn()) {
                 _state.value = MailsUiState.Loading
                 generateSimple()
                 return@launch
@@ -61,8 +61,11 @@ class MailsViewModel(
     fun refresh() {
         job?.cancel()
         _state.value = MailsUiState.Loading
-        job = viewModelScope.launch { if (useClaude()) generate() else generateSimple() }
+        job = viewModelScope.launch { if (claudeOn()) generate() else generateSimple() }
     }
+
+    /** Si leer el ajuste falla (DataStore/Keystore), cae a la lista simple en vez de crashear. */
+    private suspend fun claudeOn() = try { useClaude() } catch (e: Throwable) { e.rethrowFatal(); false }
 
     private suspend fun generateSimple() {
         _state.value = try {

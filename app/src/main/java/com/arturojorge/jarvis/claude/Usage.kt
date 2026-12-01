@@ -64,6 +64,6 @@ fun usageLines(u: MonthUsage?, month: YearMonth): Pair<String, String>? {
 
 fun compactTokens(n: Long): String = when {
     n < 1_000 -> n.toString()
-    n < 1_000_000 -> "${Math.round(n / 1000.0)} mil"
+    n < 999_500 -> "${Math.round(n / 1000.0)} mil"
     else -> String.format(Locale("es"), "%.1f", n / 1_000_000.0) + " millones"
 }

@@ -41,7 +41,7 @@ class UsageTest {
 
     @Test fun previous_month_shows_nothing() = assertNull(usageLines(MonthUsage("2026-11", chat = Tokens(input = 5)), dec))
 
-    @Test fun compact() { assertEquals("850", compactTokens(850)); assertEquals("1,2 millones", compactTokens(1_200_000)) }
+    @Test fun compact() { assertEquals("850", compactTokens(850)); assertEquals("1,2 millones", compactTokens(1_200_000)); assertEquals("1,0 millones", compactTokens(999_999)); assertEquals("999 mil", compactTokens(999_499)) }
 
     @Test fun corrupt_json_is_no_usage() = runTest {
         val ds = inMemoryDataStore(); ds.edit { it[stringPreferencesKey("month")] = "{roto" }

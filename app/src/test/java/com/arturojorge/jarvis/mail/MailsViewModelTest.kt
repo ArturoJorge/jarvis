@@ -43,6 +43,14 @@ class MailsViewModelTest {
         assertNull(runBlocking { store.load() })
     }
 
+    @Test fun useClaude_throwing_falls_back_to_simple_list() {
+        val vm = MailsViewModel({ listOf(item("1")) }, noClaude, rules, store, useClaude = { throw java.io.IOException("keystore") }) { today10am }
+        vm.onOpen()
+        assertFalse((vm.state.value as MailsUiState.Ready).specialized)
+        vm.refresh()
+        assertFalse((vm.state.value as MailsUiState.Ready).specialized)
+    }
+
     @Test fun off_ignores_saved_summary_and_on_uses_it_again() {
         val daily = dailyAt(today10am.withHour(6)); runBlocking { store.save(daily) }
         val off = MailsViewModel({ listOf(item("9")) }, noClaude, rules, store, useClaude = { false }) { today10am }

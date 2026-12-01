@@ -13,6 +13,12 @@ class OrbTest {
     @Test fun shape_closes() = assertEquals(orbRadius(0f, 1f, 1f), orbRadius((2 * PI).toFloat(), 1f, 1f), 1e-4f)
     @Test fun breath_stays_within_3_percent() = (0 until 80).forEach { assertTrue(abs(breathScale(it * 0.1f) - 1f) <= 0.03f + 1e-6f) }
     @Test fun descriptions() = assertEquals("Jarvis está respondiendo", orbDescription(OrbState.ANSWERING))
+    @Test fun state_from_chat() {
+        assertEquals(OrbState.IDLE, orbState(false, null))
+        assertEquals(OrbState.THINKING, orbState(true, null))
+        assertEquals(OrbState.ANSWERING, orbState(true, "x"))
+        assertEquals(OrbState.IDLE, orbState(false, "x"))
+    }
     @Test fun path_data_shape() {
         val d = orbPathData(54f, 54f, 24f, 0f, points = 4)
         assertEquals("M78.00,54.00 L54.00,78.00 L30.00,54.00 L54.00,30.00 Z", d)

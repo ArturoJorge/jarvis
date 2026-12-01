@@ -1,10 +1,5 @@
 package com.arturojorge.jarvis.ui
 
-import java.time.ZonedDateTime
-import com.arturojorge.jarvis.tomorrow.nowFraction
-import com.arturojorge.jarvis.tomorrow.TomorrowUiState
-import com.arturojorge.jarvis.tomorrow.HomeMode
-import com.arturojorge.jarvis.tomorrow.DayLine
 import androidx.compose.foundation.layout.height
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +41,8 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     val expanded = expandedPref && items.isNotEmpty()
     val dayState by day.state.collectAsState()
     val busy by chat.busy.collectAsState()
+    val live by chat.live.collectAsState()
+    val pulses by chat.pulses.collectAsState()
     BackHandler(enabled = expanded) { expandedPref = false }
     // Acá y no en TomorrowScreen: esa vista sale de la composición al expandir el chat, y cada "Cerrar"
     // volvería a cargar el calendario y a pedir el permiso de notificaciones.
@@ -54,13 +51,7 @@ fun HomeScreen(day: TomorrowViewModel, chat: ChatViewModel, onOpenSettings: () -
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     Column(Modifier.fillMaxSize()) {
         if (expanded) {
-            // En el chat la línea queda chica arriba y hace de visualizador mientras Claude responde.
-            (dayState as? TomorrowUiState.Ready)?.let { r ->
-                DayLine(
-                    r.profile, if (r.mode == HomeMode.TODAY) nowFraction(ZonedDateTime.now()) else null, busy, r.lineDescription,
-                    Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), labels = false,
-                )
-            }
+            JarvisOrb(orbState(busy, live), pulses, Modifier.fillMaxWidth().height(96.dp).padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(dayState.summaryLine().orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { expandedPref = false }) { Text("Cerrar") }

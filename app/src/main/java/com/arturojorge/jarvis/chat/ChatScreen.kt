@@ -20,7 +20,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -55,9 +54,10 @@ private val DAY_CHIPS = listOf("L", "M", "M", "J", "V", "S", "D")
 @Composable
 fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
     val items by vm.items.collectAsState()
-    val busy by vm.busy.collectAsState()
+    val live by vm.live.collectAsState()
     val list = rememberLazyListState()
-    LaunchedEffect(items.size) { if (items.isNotEmpty()) list.animateScrollToItem(items.lastIndex) }
+    val count = items.size + if (live != null) 1 else 0
+    LaunchedEffect(count, live) { if (count > 0) list.scrollToItem(count - 1) }
     Column(modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->
@@ -74,8 +74,8 @@ fun ChatConversation(vm: ChatViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            live?.let { text -> item { Text(text, Modifier.padding(horizontal = 16.dp)) } }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 

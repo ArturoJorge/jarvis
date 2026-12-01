@@ -24,6 +24,12 @@ class ChatViewModel(
     val items: StateFlow<List<ChatItem>> = _items
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
+    private val _live = MutableStateFlow<String?>(null)
+    /** Texto recibido en el turno en curso (todas las vueltas); null si no hay turno o aún no llegó texto. */
+    val live: StateFlow<String?> = _live
+    private val _pulses = MutableStateFlow(0L)
+    /** Un incremento por cada delta de texto; nunca se reinicia. */
+    val pulses: StateFlow<Long> = _pulses
 
     // Solo en memoria: la conversación dura lo que dura la pantalla.
     private var history = emptyList<MessageParam>()
@@ -35,13 +41,19 @@ class ChatViewModel(
         _busy.value = true
         viewModelScope.launch {
             try {
-                val turn = engine.send(history, t)
+                // onText corre en Dispatchers.IO: solo StateFlow, que es thread-safe.
+                val turn = engine.send(history, t) { delta ->
+                    _live.update { (it ?: "") + delta }
+                    _pulses.update { it + 1 }
+                }
                 history = turn.history
+                _live.value = null // antes de agregar los ítems finales: la respuesta no se ve dos veces
                 _items.update { it + turn.items }
             } catch (e: Throwable) {
                 e.rethrowFatal()
                 _items.update { it + ChatItem.ErrorNote(userMessageFor(e)) }
             } finally {
+                _live.value = null
                 _busy.value = false
             }
         }

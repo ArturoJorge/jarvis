@@ -141,6 +141,8 @@ Están también en `CLAUDE.md`, en la raíz del repo.
 
 ## Estado de implementación (v1 — 2026-11-30)
 
+> **Histórico.** Esta sección describe la v1 tal como se entregó (commit `ee9ec99`, rama `v1`). La app actual (3 pestañas en lugar de 4, temas, línea del día, etc.) está en **"Estado de implementación (v2 y UX/UI)"**, más abajo.
+
 v1 está implementada en la rama `main` (commit `ee9ec99`, igual a `v1`) y publicada en https://github.com/ArturoJorge/jarvis. 11 commits, 86 tests unitarios JVM en verde, `assembleDebug` OK. Plan seguido: `docs/superpowers/plans/2026-11-30-jarvis-android-v1.md`.
 
 ### Qué hay implementado
@@ -175,17 +177,41 @@ Un módulo `app`, paquetes por funcionalidad en `com.arturojorge.jarvis`: `calen
 - Verificar en el teléfono el chat y el resumen de mails cuando la cuenta de la API tenga crédito.
 - Agregar capturas al README.
 - Menores aceptados: en "Mañana" un error de configuración de Google todavía sugiere "Revisa tu conexión"; si Android cancela un aviso mientras lee los Ajustes podría salir uno con los valores por defecto; los eventos de día completo de varios días se cuentan solo en su primer día; el enlace a Gmail usa la cuenta `/u/0/`; la metadata de Gmail se pide de a un mail por vez.
-- Planeado (ver "No objetivos"): tiempo de traslado. (Mails urgentes en el aviso, eventos repetidos semanales y Google Tasks ya están en v2, ver abajo.)
+- Planeado (ver "No objetivos"): tiempo de traslado. (Mails urgentes en el aviso, eventos repetidos semanales y Google Tasks ya están en v2, ver abajo.) Los pendientes actuales están en la sección de v2 y UX/UI.
 
-## Estado de implementación (v2 — en curso, rama `v2`)
+## Estado de implementación (v2 y UX/UI — 2026-12-01)
 
-Diseño: `2026-11-30-morning-mails-design.md`. Plan: `docs/superpowers/plans/2026-11-30-morning-mails.md`.
+Todo está en `main`: la v2 entró con el PR #1 y la etapa de UX/UI con el merge de `v2` (PR #2). 172 tests unitarios JVM en verde, `assembleDebug` OK. Diseños: `2026-11-30-morning-mails-design.md`, `2026-11-30-recurring-events-design.md`, `2026-11-30-google-tasks-design.md` y `2026-11-30-jarvis-ui-ux.md` (este último con las decisiones de UX/UI y sus etapas). Planes en `docs/superpowers/plans/2026-11-30-*.md`.
+
+### v2: funciones nuevas
 
 | Feature | Implementación | Verificado en el teléfono |
 |---|---|---|
-| Mails urgentes en el aviso de la mañana | Interruptor "Mails urgentes en el aviso de la mañana" en Ajustes (encendido por defecto). Con interruptor y clave, el aviso pide los mails de las últimas 24 h, los resume con Claude y agrega "· N mails urgentes" al título y hasta 3 líneas "Urgente: remitente · resumen" (+ "y N más"). Si Gmail o Claude fallan o tardan más de 60 s, la agenda sale igual con "No pude resumir tus mails". Apagado o sin clave: no llama a Gmail ni a Claude. | Pendiente |
-| Resumen del día guardado | `DailySummaryStore` guarda el resumen como JSON en un DataStore propio (`mail_summary`); un JSON corrupto o con fecha inválida cuenta como "sin resumen". La pestaña Mails muestra el de hoy con "Resumen de las HH:MM" sin llamar a la API; si no hay de hoy, lo genera. **Actualizar** genera y guarda uno nuevo. Reemplaza la caché de 30 min en memoria de v1. | Pendiente |
-| Eventos repetidos | `propose_event` acepta `dias` y `hasta`: series semanales en uno o varios días, con fecha de fin obligatoria (Claude pregunta si falta). La serie arranca en el primer día elegido y se crea como un solo evento con `RRULE` (UNTIL en UTC que cubre el último día). Tarjeta "Todos los lunes y miércoles · 18:00–19:30 · Del lun 2/3 al lun 29/6"; Editar suma "Se repite", chips de días y "Hasta". Diseño: `2026-11-30-recurring-events-design.md`. | Pendiente (requiere saldo en la API) |
-| Google Tasks | Sección **Entregas de la semana** en Semana: pendientes de la lista `@default` con fecha hasta el domingo (atrasadas primero, marcadas); tocar la fila la completa (si falla vuelve con "No se pudo completar la tarea"); si Tasks falla, el gráfico se ve igual. Creación por chat con `propose_task` y la misma tarjeta (tipo `TaskProposal`). Scope `tasks` (pide reconectar Google una vez; hay que habilitar la Tasks API en Cloud). Diseño: `2026-11-30-google-tasks-design.md`. | Pendiente |
+| Mails urgentes en el aviso de la mañana | Interruptor "Mails urgentes en el aviso de la mañana" en Ajustes (encendido por defecto). Con interruptor y clave, el aviso pide los mails de las últimas 24 h, los resume con Claude y agrega "· N mails urgentes" al título y hasta 3 líneas "Urgente: remitente · resumen" (+ "y N más"). Si Gmail o Claude fallan o tardan más de 60 s, la agenda sale igual con "No pude resumir tus mails". Apagado o sin clave: no llama a Gmail ni a Claude. | Sí, con el interruptor apagado y encendido sin saldo. Con saldo, pendiente. |
+| Resumen del día guardado | `DailySummaryStore` guarda el resumen como JSON en un DataStore propio (`mail_summary`), con fecha y estado de leído de cada mail; un JSON corrupto o con fecha inválida cuenta como "sin resumen". La pestaña Mails muestra el de hoy con "Resumen de las HH:MM" sin llamar a la API; si no hay de hoy, lo genera. **Actualizar** genera y guarda uno nuevo. | Pendiente (requiere saldo) |
+| Eventos repetidos | `propose_event` acepta `dias` y `hasta`: series semanales en uno o varios días, con fecha de fin obligatoria (Claude pregunta si falta). La serie arranca en el primer día elegido y se crea como un solo evento con `RRULE` (UNTIL en UTC que cubre el último día; los de día completo llevan `timeZone`). Tarjeta "Todos los lunes y miércoles · 18:00–19:30 · Del lun 2/3 al lun 29/6"; Editar suma "Se repite", chips de días y "Hasta". | Pendiente (requiere saldo) |
+| Google Tasks | **Entregas de la semana** en Semana: pendientes de la lista `@default` con fecha hasta el domingo (atrasadas primero, marcadas); tocar la fila la completa (si falla vuelve con "No se pudo completar la tarea"); si Tasks falla, el resto de la semana se ve igual. Creación por chat con `propose_task` y la misma tarjeta (`TaskProposal`). Scope `tasks` (pide reconectar Google una vez; hay que habilitar la Tasks API en Cloud). | Sí (ver y completar). Crear por chat, pendiente. |
+| Arreglo del chat | Una respuesta final vacía de Claude (frecuente tras una tarjeta) ya no queda en el historial: la API rechazaba (400) el pedido siguiente. | Pendiente con saldo |
 
-Conocido: si el aviso y la pestaña generan el resumen al mismo tiempo se paga una llamada de más (sin corrupción). El aviso puede mostrar remitentes y resúmenes en la pantalla bloqueada según el ajuste de contenido sensible del teléfono.
+### UX/UI (detalle en `2026-11-30-jarvis-ui-ux.md`)
+
+| Parte | Implementación | Verificado en el teléfono |
+|---|---|---|
+| Temas y tipografía | 4 temas según la hora (Mañana 6–12, Mediodía 12–17, Atardecer 17–21, Noche 21–6) con 6 roles mapeados a Material 3; cambio animado (~2 s) si el periodo cambia con la app abierta. Contraste WCAG AA verificado por test (se oscurecieron 3 colores). Ajustes → Tema: según la hora, fijo o Del sistema (Material You, Android 12+). **Instrument Sans** empaquetada con cifras tabulares. | Sí |
+| Estructura | Barra **Inicio · Mails · Semana** (sin pestaña Chat); Ajustes en el engranaje. Inicio muestra **Hoy** (desde el inicio del día hasta las 17:00: lo que queda, el evento en curso marcado "ahora", sin alarma) o **Mañana** (desde las 17:00: horas ocupadas, alarma sugerida con "Poner alarma", eventos). Los eventos de día completo de otra fecha no se listan. **"Pregúntale a Jarvis"** fijo abajo; al enviar, la conversación se expande sobre Inicio con "Cerrar"/Atrás y "Seguir la conversación". | Parcial (el chat requiere saldo) |
+| Línea del día | Línea de 6 a 24 h en tramos de 15 min con mesetas donde hay eventos (se apilan hasta 3), marca de "ahora" en Hoy, etiquetas 6 · 12 · 18 · 24 y descripción para TalkBack. En **una tarjeta debajo de la agenda** (decidido por el usuario) y chica arriba del chat expandido. Ondula **a ritmo fijo** mientras Claude responde; sin ondas con las animaciones del sistema desactivadas. | Sí (la forma) |
+| Mails | **Sin leer** primero (los urgentes en tarjetas con franja de alerta y "Es urgente: …"; el resto como filas), **Resumen general**, y **Leídos** abajo (5 y "Ver N más"; un urgente leído conserva un punto de alerta). El estado de leído se consulta a Gmail al abrir la pestaña (un pedido sin Claude). | Pendiente (requiere saldo) |
+| Semana | Frase ("23,5 h · el miércoles pasa tu límite"), **mapa** de 7 a 22 h con los bloques ocupados y hoy recuadrado, **horas por día** con línea punteada en el límite (Ajustes → "Límite de horas por día", 6 h) y barras que lo pasan en color de alerta; tocar un día muestra sus eventos; entregas al final. | Instalado, sin revisar en pantalla |
+| Gestos | Deslizar a los lados cambia de pestaña (`HorizontalPager` sincronizado con la barra). Deslizar hacia abajo actualiza Inicio y Semana sin tapar lo que se ve. | Instalado, sin revisar en pantalla |
+
+### Arquitectura actual
+
+Paquetes en `com.arturojorge.jarvis`: `calendar`, `chat` (motor de tool use, herramientas, `Proposal` con `EventProposal` y `TaskProposal`, conversación y caja de entrada), `claude`, `google`, `mail` (Gmail, resumen, resumen guardado, secciones, pantalla), `notify`, `settings`, `tasks` (modelo, JSON y repositorio REST de Google Tasks), `tomorrow` (Inicio Hoy/Mañana y la línea del día), `week` (carga, mapa, límite y entregas) y `ui` (navegación con pager, `HomeScreen` y `ui/theme` con periodos, paletas y `JarvisTheme`). Sin cambios en la inyección manual con `AppContainer` ni en el principio de lógica pura con tests.
+
+### Pendiente o conocido
+
+- **Con saldo en la API**: verificar el chat de punta a punta (eventos sueltos y repetidos, tareas), el resumen de mails, la pestaña Mails con datos reales y los mails urgentes en el aviso.
+- **Streaming real** del chat para que la línea del día siga la velocidad de las palabras (hoy ondula a ritmo fijo).
+- Revisar en pantalla Semana y los gestos; agregar capturas al README.
+- Conocido: si el aviso y la pestaña Mails generan el resumen al mismo tiempo se paga una llamada de más (sin corrupción). El aviso puede mostrar remitentes y resúmenes en la pantalla bloqueada según el ajuste de contenido sensible del teléfono. Si el inicio del día se configura a las 17:00 o más tarde, Inicio nunca muestra "Hoy". El cambio de Hoy a Mañana a las 17:00 se aplica al volver a la app.
+- Planeado: tiempo de traslado, voz.

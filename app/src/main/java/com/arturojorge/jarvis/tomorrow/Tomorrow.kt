@@ -25,3 +25,19 @@ fun suggestAlarm(events: List<CalendarEvent>, window: DayWindow, prep: Duration)
         ?: return AlarmSuggestion.NothingEarly
     return AlarmSuggestion.Suggested(first, first.start!!.minus(prep))
 }
+
+/** El inicio muestra Hoy de día y Mañana desde el atardecer (y antes del inicio del día, cuando "mañana" ya es hoy). */
+enum class HomeMode { TODAY, TOMORROW }
+
+private val EVENING = LocalTime.of(17, 0)
+
+fun homeMode(now: LocalTime, dayStart: LocalTime): HomeMode =
+    if (now >= dayStart && now < EVENING) HomeMode.TODAY else HomeMode.TOMORROW
+
+/** Lo que queda de hoy: los de día completo y los que todavía no terminaron, en ese orden. */
+fun remainingToday(events: List<CalendarEvent>, now: ZonedDateTime): List<CalendarEvent> =
+    events.filter { it.allDay || (it.end != null && it.end.isAfter(now)) }
+        .sortedWith(compareBy({ !it.allDay }, { it.start }))
+
+fun isHappeningNow(e: CalendarEvent, now: ZonedDateTime): Boolean =
+    !e.allDay && e.start != null && e.end != null && !e.start.isAfter(now) && e.end.isAfter(now)

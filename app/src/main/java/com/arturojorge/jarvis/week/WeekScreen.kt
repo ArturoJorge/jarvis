@@ -1,5 +1,13 @@
 package com.arturojorge.jarvis.week
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import java.time.ZoneId
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.selection.toggleable
 import com.arturojorge.jarvis.tasks.TaskItem
 import androidx.compose.material3.Checkbox
@@ -56,11 +64,14 @@ private val es = Locale.forLanguageTag("es")
 
 private fun fmt(h: Double) = String.format(es, "%.1f", h)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekScreen(vm: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by vm.state.collectAsState()
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose {} }
     val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.refresh() }
+    val refreshing by vm.refreshing.collectAsState()
+    PullToRefreshBox(refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (val s = state) {
             WeekUiState.Loading -> Text("Cargando…")
@@ -80,53 +91,100 @@ fun WeekScreen(vm: WeekViewModel, onOpenSettings: () -> Unit) {
                 }
             }
             is WeekUiState.Ready -> {
-                Text("Total: ${fmt(s.total)} h", style = MaterialTheme.typography.titleLarge)
+                val over = overLimitDays(s.hours, s.limit)
+                Text(weekPhrase(s.total, over), style = MaterialTheme.typography.titleLarge)
                 val selected by vm.selectedDay.collectAsState()
-                WeekChart(s.hours, selected, vm::select)
+                WeekMap(s.hours.keys.toList(), s.eventsByDay, selected, vm::select)
+                WeekChart(s.hours, s.limit, selected, vm::select)
                 DayEvents(selected, s.eventsByDay[selected].orEmpty())
                 val taskError by vm.taskError.collectAsState()
                 WeekTasks(s.tasks, taskError, vm::complete)
             }
         }
     }
+    }
 }
 
-// Barras en Compose puro: Vico 3 exige bastante andamiaje para 7 barras y un resaltado.
+// Sale 8dp del padding de la pantalla (queda 8dp por lado) para que cada franja mida >= 48dp en 360dp.
+private fun Modifier.bleed() = layout { m, c ->
+    val p = m.measure(c.copy(minWidth = c.maxWidth + 16.dp.roundToPx(), maxWidth = c.maxWidth + 16.dp.roundToPx()))
+    layout(c.maxWidth, p.height) { p.place(-8.dp.roundToPx(), 0) }
+}
+
 @Composable
-private fun WeekChart(hours: Map<LocalDate, Double>, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
-    val max = hours.values.max()
-    val busiest = if (max > 0) hours.maxBy { it.value }.key else null
-    Row(
-        // Sale 8dp del padding de la pantalla (queda 8dp por lado) para que cada franja mida >= 48dp en 360dp.
-        Modifier.layout { m, c ->
-            val extra = 8.dp.roundToPx()
-            val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * extra, maxWidth = c.maxWidth + 2 * extra))
-            layout(c.maxWidth, p.height) { p.place(-extra, 0) }
-        }.fillMaxWidth().height(220.dp),
-    ) {
+private fun DayLabel(day: LocalDate, selected: LocalDate) {
+    // Marcador no cromático: negrita y subrayado.
+    Text(
+        dayLabels.getValue(day.dayOfWeek), style = MaterialTheme.typography.labelMedium,
+        fontWeight = if (day == selected) FontWeight.Bold else null,
+        textDecoration = if (day == selected) TextDecoration.Underline else null,
+        modifier = Modifier.padding(vertical = 4.dp),
+    )
+}
+
+/** Mapa de la semana: cuándo estás ocupado, de 7:00 (arriba) a 22:00 (abajo). */
+@Composable
+private fun WeekMap(days: List<LocalDate>, eventsByDay: Map<LocalDate, List<CalendarEvent>>, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    val fill = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val today = LocalDate.now()
+    Row(Modifier.bleed().fillMaxWidth().height(240.dp)) {
+        days.forEach { day ->
+            val blocks = busyBlocks(eventsByDay[day].orEmpty(), day, zone)
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .clickable(role = Role.Button, onClick = { onSelect(day) })
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "${dayNames.getValue(day.dayOfWeek)}: " +
+                            if (blocks.isEmpty()) "libre de 7 a 22" else "${blocks.size} bloques ocupados"
+                        this.selected = day == selected
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                DayLabel(day, selected)
+                Canvas(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 3.dp)) {
+                    drawRect(track)
+                    blocks.forEach { (a, b) ->
+                        drawRect(fill, Offset(0f, a * size.height), Size(size.width, (b - a) * size.height))
+                    }
+                    if (day == today) drawRect(fill, style = Stroke(2.dp.toPx()))
+                }
+            }
+        }
+    }
+}
+
+/** Horas por día con tu límite: línea punteada en el límite y barras que lo pasan en color de alerta. */
+@Composable
+private fun WeekChart(hours: Map<LocalDate, Double>, limit: Int, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
+    val top = maxOf(hours.values.max(), limit.toDouble(), 1.0)
+    val normal = MaterialTheme.colorScheme.primary
+    val alert = MaterialTheme.colorScheme.error
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
+    Text("Tu límite: $limit h por día", style = MaterialTheme.typography.labelMedium, color = muted)
+    Row(Modifier.bleed().fillMaxWidth().height(180.dp)) {
         hours.forEach { (day, h) ->
+            val over = h > limit
             Column(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = { onSelect(day) })
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "${dayNames.getValue(day.dayOfWeek)}: ${fmt(h)} h"
+                        contentDescription = "${dayNames.getValue(day.dayOfWeek)}: ${fmt(h)} h" + if (over) ", pasa tu límite" else ""
                         this.selected = day == selected
                     },
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(fmt(h), style = MaterialTheme.typography.labelSmall)
-                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp), contentAlignment = Alignment.BottomCenter) {
-                    Box(
-                        Modifier.fillMaxWidth().fillMaxHeight(if (max > 0) (h / max).toFloat() else 0f)
-                            .background(if (day == busiest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer),
-                    )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(fmt(h), style = MaterialTheme.typography.labelSmall, color = if (over) alert else muted)
+                Canvas(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
+                    val barH = (h / top).toFloat() * size.height
+                    drawRect(if (over) alert else normal, Offset(0f, size.height - barH), Size(size.width, barH))
+                    // Se dibuja en cada columna a la misma altura: se ve como una sola línea punteada.
+                    val y = size.height - (limit / top).toFloat() * size.height
+                    drawLine(muted, Offset(-4.dp.toPx(), y), Offset(size.width + 4.dp.toPx(), y), 1.5.dp.toPx(), pathEffect = dash)
                 }
-                // Marcador no cromático: etiqueta en negrita y subrayada.
-                Text(
-                    dayLabels.getValue(day.dayOfWeek), style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (day == selected) FontWeight.Bold else null,
-                    textDecoration = if (day == selected) TextDecoration.Underline else null,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
+                DayLabel(day, selected)
             }
         }
     }

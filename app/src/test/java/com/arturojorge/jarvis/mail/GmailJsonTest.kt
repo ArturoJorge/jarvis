@@ -18,4 +18,10 @@ class GmailJsonTest {
     @Test fun bad_date_falls_back_to_internalDate() {
         assertEquals(1796025600000, parseGmailMessage(msg("ayer"), zone).date.toInstant().toEpochMilli())
     }
+
+    @Test fun unread_label_is_read() {
+        val json = msg("Mon, 30 Nov 2026 10:15:00 -0300").replace("\"snippet\"", "\"labelIds\":[\"INBOX\",\"UNREAD\"],\"snippet\"")
+        assertEquals(true, parseGmailMessage(json, zone).unread)
+        assertEquals(false, parseGmailMessage(msg("Mon, 30 Nov 2026 10:15:00 -0300"), zone).unread)
+    }
 }

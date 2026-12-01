@@ -6,14 +6,13 @@ Todo corre en el teléfono: **no hay servidor**. Es un proyecto personal y de po
 
 ## Qué hace
 
-Cuatro pestañas y un aviso:
+Tres pestañas, el chat dentro de Inicio y dos avisos. Se cambia de pestaña tocando la barra o **deslizando a los lados**, e Inicio y Semana se actualizan **deslizando hacia abajo**:
 
 | Pestaña | Qué muestra |
 |---|---|
-| **Mañana** | Primer evento de mañana, hora de alarma sugerida (inicio − tiempo de preparación) y botón "Poner alarma a las HH:MM" que abre el reloj de Android con la hora cargada. Lista el resto del día. |
-| **Chat** | Conversación con Claude para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos, sueltos o semanales ("inglés lunes y miércoles de 18 a 19:30 hasta fin de junio"). También crea entregas en Google Tasks ("el jueves entrego el TP de Álgebra"). Los eventos se crean **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
-| **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude, con los urgentes marcados y el motivo. Se reutiliza el resumen del día ("Resumen de las HH:MM"); **Actualizar** genera uno nuevo. Al tocar un mail se abre en Gmail. |
-| **Semana** | Barras con las horas ocupadas de cada día; al tocar un día aparecen sus eventos. Debajo, **Entregas de la semana** (Google Tasks): pendientes hasta el domingo, con las atrasadas marcadas; tocar una la marca como completada. |
+| **Inicio** | De día, **Hoy**: lo que te queda (el evento en curso marcado "ahora"). Desde las 17:00, **Mañana**: horas ocupadas, alarma sugerida (primer evento − tiempo de preparación) con "Poner alarma", que abre el reloj de Android, y los eventos. Debajo de la agenda, en una tarjeta, **la línea del día**: una línea de 6 a 24 h que sube donde tienes eventos y ondula mientras Jarvis responde. Abajo, **"Pregúntale a Jarvis"**: el chat con Claude se expande sobre la misma pantalla. Sirve para consultar el calendario ("¿estoy libre el martes a la tarde?") y crear eventos, sueltos o semanales ("inglés lunes y miércoles de 18 a 19:30 hasta fin de junio"), y entregas en Google Tasks ("el jueves entrego el TP de Álgebra"). Todo se crea **solo cuando tocas Confirmar** en la tarjeta; **Editar** abre un formulario dentro de la tarjeta. También aprende reglas de urgencia ("los mails de la facultad siempre son urgentes"). |
+| **Mails** | Resumen de los mails de las últimas 24 h hecho por Claude. Primero los **sin leer** (los urgentes en tarjetas con el motivo), después el resumen general y abajo los **leídos** (5 y "Ver N más"); el estado de leído se consulta a Gmail al abrir la pestaña. Se reutiliza el resumen del día ("Resumen de las HH:MM"); **Actualizar** genera uno nuevo. Al tocar un mail se abre en Gmail. |
+| **Semana** | Frase con el total y los días que pasan tu límite; **mapa** de cuándo estás ocupado (7 a 22 h) y **horas por día** con una línea en tu límite (Ajustes, 6 h por defecto); al tocar un día aparecen sus eventos. Debajo, **Entregas de la semana** (Google Tasks): pendientes hasta el domingo, con las atrasadas marcadas; tocar una la marca como completada. |
 
 **Avisos** (notificaciones locales):
 - **De la noche** (por defecto 20:00): primer evento de mañana y alarma sugerida.
@@ -21,7 +20,7 @@ Cuatro pestañas y un aviso:
 
 Si falla la autenticación, el aviso lo dice ("Reconecta Google") en vez de quedar en silencio.
 
-**Ajustes**: clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), interruptor de mails urgentes en el aviso de la mañana, modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
+**Ajustes**: límite de horas por día, tema (según la hora del día —Mañana, Mediodía, Atardecer, Noche—, uno fijo o Material You), clave de Claude, Conectar Google, tiempo de preparación, hora del aviso de la noche, inicio del día y aviso de la mañana (selectores de hora Material 3), interruptor de mails urgentes en el aviso de la mañana, modelo de Claude y reglas de urgencia guardadas (se pueden borrar).
 
 ## Capturas
 

@@ -16,6 +16,7 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.Job
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -27,6 +28,7 @@ sealed interface WeekUiState {
         val total: Double,
         val eventsByDay: Map<LocalDate, List<CalendarEvent>>,
         val tasks: TasksSection,
+        val limit: Int = 6,
     ) : WeekUiState
     data class NeedsGoogle(val consent: PendingIntent?) : WeekUiState
     data class Error(val message: String) : WeekUiState
@@ -40,6 +42,8 @@ sealed interface TasksSection {
 class WeekViewModel(
     private val calendar: CalendarRepository,
     private val tasks: TasksRepository,
+    /** Límite de horas por día de Ajustes; se relee en cada refresh. */
+    private val limit: suspend () -> Int = { 6 },
     private val clock: () -> ZonedDateTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WeekUiState>(WeekUiState.Loading)
@@ -54,6 +58,10 @@ class WeekViewModel(
     val taskError: StateFlow<String?> = _taskError
 
     private var job: Job? = null
+
+    /** Deslizar hacia abajo: recarga sin tapar lo que se ve; la pantalla muestra el indicador mientras tanto. */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing
 
     init { refresh() }
 
@@ -92,21 +100,26 @@ class WeekViewModel(
     fun refresh() {
         job?.cancel()
         _taskError.value = null
-        _state.value = WeekUiState.Loading
+        if (_state.value is WeekUiState.Ready) _refreshing.value = true else _state.value = WeekUiState.Loading
         job = viewModelScope.launch {
-            _state.value = try {
-                val now = clock()
-                val start = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                val from = start.atStartOfDay(now.zone)
-                val events = calendar.listEvents(from, from.plusDays(7))
-                val hours = hoursPerDay(events, start, now.zone)
-                if (_selectedDay.value !in start..start.plusDays(6)) _selectedDay.value = now.toLocalDate()
-                WeekUiState.Ready(hours, hours.values.sum(), eventsPerDay(events, start, now.zone), loadTasks(now.toLocalDate(), start))
-            } catch (e: AuthRequiredException) {
-                WeekUiState.NeedsGoogle(e.consent)
-            } catch (e: Throwable) {
-                e.rethrowFatal()
-                WeekUiState.Error(userMessageFor(e, GENERIC))
+            try {
+                _state.value = try {
+                    val now = clock()
+                    val start = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    val from = start.atStartOfDay(now.zone)
+                    val events = calendar.listEvents(from, from.plusDays(7))
+                    val hours = hoursPerDay(events, start, now.zone)
+                    if (_selectedDay.value !in start..start.plusDays(6)) _selectedDay.value = now.toLocalDate()
+                    WeekUiState.Ready(hours, hours.values.sum(), eventsPerDay(events, start, now.zone), loadTasks(now.toLocalDate(), start), limit())
+                } catch (e: AuthRequiredException) {
+                    WeekUiState.NeedsGoogle(e.consent)
+                } catch (e: Throwable) {
+                    e.rethrowFatal()
+                    WeekUiState.Error(userMessageFor(e, GENERIC))
+                }
+            } finally {
+                // Solo si sigue siendo la recarga vigente: una cancelada no apaga el indicador de la nueva.
+                if (job === coroutineContext[Job]) _refreshing.value = false
             }
         }
     }
